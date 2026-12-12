@@ -1,0 +1,19 @@
+# 打包产物（exe 发到 Releases，不放进源码）
+dist/
+build/
+*.spec
+PC_Resource_Monitor_*.exe
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# 日志与本地环境
+*.log
+.venv/
+venv/
+
+# 系统文件
+Thumbs.db
+desktop.ini
