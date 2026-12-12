@@ -1,0 +1,16 @@
+{
+  "format": "pc-resource-monitor-ec-profile",
+  "version": 1,
+  "created": "2026-12-10 11:36:14",
+  "machine": {"board_vendor": "Intel", "board": "BELM13IBi516W"},
+  "interface": "acpi-ec-62-66",
+  "verified": true,
+  "note": "Intel NUC 笔记本（BELM13IBi516W），2026-12-10 用 ECFanProbe 测试并与 HWiNFO 核对",
+  "fans": [
+    {"name": "CPU 风扇 1", "reg": 27, "size": 2, "endian": "big", "kind": "direct", "k": 1.0},
+    {"name": "CPU 风扇 2", "reg": 30, "size": 2, "endian": "big", "kind": "direct", "k": 1.0}
+  ],
+  "temps": [
+    {"name": "CPU 温度（疑似）", "reg": 11, "size": 1}
+  ]
+}

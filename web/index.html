@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PC Resource Monitor Beta 6.8.2</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- 背景层：图片 / 视频（显卡解码、独立图层合成），铺满窗口 -->
+<div id="bg-layer">
+  <img id="bg-img" alt="">
+  <video id="bg-video" muted loop playsinline disablepictureinpicture preload="auto"></video>
+  <div id="bg-dim"></div>
+  <div id="fx"></div>
+</div>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="g-accent" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" style="stop-color:var(--accent-lo)"/>
+      <stop offset=".6" style="stop-color:var(--accent)"/>
+      <stop offset="1" style="stop-color:var(--accent-hi)"/>
+    </linearGradient>
+  </defs>
+</svg>
+
+<div id="app">
+  <!-- 全屏顶部状态栏（Beta6.7.2）：只在全屏时显示，内容按主界面窗格自动生成 -->
+  <nav id="sbar"><div class="sb-dock" id="sb-dock"></div></nav>
+  <div id="sb-handle" title="鼠标移到屏幕边缘显示状态栏，单击固定"></div>
+  <div id="sb-snap"><span>松开吸附到屏幕顶部</span></div>
+  <div id="sb-badge">大小 100%</div>
+  <header>
+    <div class="logo ic" id="logo" data-tip="logo"></div>
+    <div class="titles" data-tip="title">
+      <h1>电脑资源监视器 <span class="ver">Beta6.8.2</span></h1>
+      <div class="sub" id="subtitle">正在读取电脑型号…</div>
+    </div>
+    <div class="hud" id="hud">
+      <div class="chip state" id="hud-state" data-tip="hud-state"><b class="led"></b><span>运行正常</span></div>
+      <div class="chip clock"><span class="num" id="hud-clock">--:--:--</span><small class="num" id="hud-date"></small></div>
+      <div class="chip up" data-tip="hud-up"><small>运行</small><span class="num" id="hud-up">00:00:00</span></div>
+      <div class="chip mini"><small>CPU</small><span class="num" id="hud-cpu">--</span><small>GPU</small><span class="num" id="hud-gpu">--</span><small>内存</small><span class="num" id="hud-mem">--</span></div>
+    </div>
+    <div class="btns" id="btns">
+      <!-- Beta6.7.3：窗口模式下按钮收进“功能”，鼠标移到“功能”上向左展开 -->
+      <div class="fn-tray" id="fn-tray">
+        <button class="hbtn" id="b-reset" data-tip="b-reset" style="--k:6"><i class="ic" style="--i:url(icons/refresh.png)"></i><span>重置布局</span></button>
+        <button class="hbtn" id="b-theme" data-tip="b-theme" style="--k:5"><i class="ic" style="--i:url(icons/swirl.png)"></i><span id="theme-name">银河背景</span></button>
+        <div class="tools-wrap" style="--k:4">
+          <button class="hbtn" id="b-tools" data-tip="b-tools"><i class="ic" style="--i:url(icons/chip.png)"></i><span>硬件工具</span><b class="dots"><b class="dot" data-d="LHM"></b><b class="dot" data-d="CPU-Z"></b><b class="dot" data-d="GPU-Z"></b></b><i class="chev"></i></button>
+          <div class="tools-menu" id="tools-menu">
+            <button class="trow tool" id="b-LHM" data-tool="LHM"><span class="tn"><b>LHM</b><small>温度 · 电压 · 功耗 · GPU 读数</small></span><span class="st">已关闭</span><i class="sw"></i></button>
+            <button class="trow tool" id="b-CPU-Z" data-tool="CPU-Z"><span class="tn"><b>CPU-Z</b><small>CPU 详细信息（需要管理员授权）</small></span><span class="st">已关闭</span><i class="sw"></i></button>
+            <button class="trow tool" id="b-GPU-Z" data-tool="GPU-Z"><span class="tn"><b>GPU-Z</b><small>显卡详细信息（需要管理员授权）</small></span><span class="st">已关闭</span><i class="sw"></i></button>
+          </div>
+        </div>
+        <button class="hbtn" id="b-perf" data-tip="b-perf" style="--k:3"><i class="ic" style="--i:url(icons/chart.svg)"></i><span>性能</span></button>
+        <button class="hbtn" id="b-full" data-tip="b-full" style="--k:2"><i class="ic" style="--i:url(icons/fullscreen.svg)"></i><span>全屏</span></button>
+        <button class="hbtn" id="b-settings" style="--k:1"><i class="ic" style="--i:url(icons/gear.png)"></i><span>设置</span></button>
+      </div>
+      <button class="hbtn fn-main" id="b-fn"><i class="ic" style="--i:url(icons/grid.png)"></i><span>功能</span><i class="chev"></i></button>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- CPU -->
+    <section class="pane" id="p-cpu">
+      <div class="ph"><i class="ic" style="--i:url(icons/cpu.png)"></i><b>CPU</b><span class="model" id="cpu-model" data-tip="cpu-model"></span></div>
+      <div class="cpu-body">
+        <div class="gauge cpu-ring" data-tip="cpu-load" id="cpu-ring">
+          <div class="ring-text">
+            <div class="big-val num"><span id="cpu-load">--</span><small>%</small></div>
+            <div class="cap">使用率</div>
+          </div>
+          <div class="temp" data-tip="cpu-temp"><i class="ic warn" style="--i:url(icons/thermo_orange.png)"></i><span class="num" id="cpu-temp">--</span></div>
+        </div>
+        <div class="cpu-rows">
+          <div class="row" data-tip="cpu-freq"><i class="ic" style="--i:url(icons/wave.png)"></i><div><label>频率</label><span class="num" id="cpu-freq">--</span></div></div>
+          <div class="row" data-tip="cpu-volt"><i class="ic" style="--i:url(icons/volt.svg)"></i><div><label>核心电压</label><span class="num" id="cpu-volt">--</span></div></div>
+          <div class="row" data-tip="cpu-power"><i class="ic" style="--i:url(icons/power.svg)"></i><div><label>功耗</label><span class="num" id="cpu-power">--</span></div></div>
+          <div class="row fanrow" data-tip="cpu-fan"><i class="ic spin" id="cpu-fan-ic" style="--i:url(icons/fan.svg)"></i><div><label>风扇 / 水泵 · RPM</label><span class="num" id="cpu-fan">--</span></div></div>
+          <div class="row trend" data-tip="trend-cpu"><span>CPU 使用率 · 60 秒</span><canvas id="tr-cpu"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 核心详情 -->
+    <section class="pane" id="p-core">
+      <div class="ph small"><i class="ic" style="--i:url(icons/grid.png)"></i><b>核心详情</b><span class="model" id="core-sub"></span></div>
+      <div class="cores" id="cores"></div>
+    </section>
+
+    <!-- GPU -->
+    <section class="pane" id="p-gpu">
+      <div class="ph"><i class="ic" style="--i:url(icons/gpu.png)"></i><b>GPU</b><span class="model" id="gpu-name" data-tip="gpu-name">LHM 未连接 · 点击“启用LHM”读取</span></div>
+      <div class="gpu-body" id="gpu-body"></div>
+      <div class="trend" data-tip="trend-gpu"><span>GPU 使用率 · 60 秒</span><canvas id="tr-gpu"></canvas></div>
+    </section>
+
+    <!-- 内存 -->
+    <section class="pane" id="p-mem">
+      <div class="ph"><i class="ic" style="--i:url(icons/mem.png)"></i><b>内存</b><span class="model" id="mem-sub" data-tip="mem">使用中 / --</span></div>
+      <div class="gauge mem-ring" data-tip="mem" id="mem-ring">
+        <div class="ring-text">
+          <div class="big-val num"><span id="mem-pct">--</span><small>%</small></div>
+          <div class="cap muted">使用率</div>
+        </div>
+      </div>
+      <div class="trend" data-tip="trend-mem"><span>内存占用 · 60 秒</span><canvas id="tr-mem"></canvas></div>
+      <div class="mem-info" data-tip="mem">
+        <div class="lr"><span>已用: <b class="num" id="mem-used">--</b></span><span>可用: <b class="num" id="mem-avail">--</b></span></div>
+        <div class="bar"><i id="mem-bar"></i></div>
+        <div class="dim" id="mem-modules">内存条：读取中…</div>
+        <div class="dimmer" id="mem-model">型号：读取中…</div>
+      </div>
+    </section>
+
+    <!-- 磁盘 -->
+    <section class="pane" id="p-disk">
+      <div class="ph"><i class="ic" style="--i:url(icons/hdd.png)"></i><b>磁盘</b></div>
+      <div class="disks" id="disks"><div class="empty">正在读取磁盘…</div></div>
+    </section>
+
+    <!-- 拖动分隔条 -->
+    <div class="sash v" data-k="h1"></div>
+    <div class="sash v" data-k="h2"></div>
+    <div class="sash h" data-k="v"></div>
+    <div class="sash h" data-k="c"></div>
+  </main>
+
+  <footer>
+    <span id="updated">正在读取数据…</span>
+    <span id="perf-line" class="perf"></span>
+  </footer>
+</div>
+
+<!-- 性能面板 -->
+<div id="perf-panel" class="popup hidden">
+  <div class="pp-title">性能实测（每秒更新）</div>
+  <table>
+    <tr><td>背景视频实际出帧</td><td id="pp-vfps">--</td></tr>
+    <tr><td>界面刷新帧率</td><td id="pp-rfps">--</td></tr>
+    <tr><td>背景</td><td id="pp-dec">--</td></tr>
+    <tr><td>丢帧（累计）</td><td id="pp-drop">--</td></tr>
+    <tr><td>窗口尺寸</td><td id="pp-size">--</td></tr>
+    <tr><td>Python 后台 CPU / 内存</td><td id="pp-py">--</td></tr>
+    <tr><td>WebView2 界面进程 CPU / 内存</td><td id="pp-ui">--</td></tr>
+    <tr><td>合计 CPU / 内存</td><td id="pp-total">--</td></tr>
+  </table>
+  <div class="note">CPU 按全部逻辑处理器折算（与任务管理器一致）。</div>
+</div>
+
+<!-- 设置 -->
+<div id="settings" class="popup hidden">
+  <div class="st-head"><b>设置</b><button class="x" id="st-close" title="关闭">×</button></div>
+  <div class="st-scroll">
+    <!-- 6.7.8：所有设置分组都可以折叠（同“个性化设置”），展开状态会记住 -->
+    <details class="st-fold" data-k="skin">
+      <summary><b>UI 界面风格</b><span class="val" id="st-skin-v">界面选择</span><i class="chev"></i></summary>
+    <section>
+      <select id="st-skin" class="skin-select">
+        <option value="cyberpunk">01 · 赛博朋克</option>
+        <option value="liquid">02 · 液态玻璃</option>
+        <option value="future">03 · 未来世界</option>
+        <option value="tactical">04 · 战术指挥</option>
+        <option value="blackgold">05 · 黑金旗舰</option>
+        <option value="aerospace">06 · 航天控制</option>
+        <option value="holographic">07 · 全息投影</option>
+        <option value="workstation">08 · 专业工作站</option>
+        <option value="galaxy">09 · 银河星际</option>
+        <option value="minimal">10 · 极简商务</option>
+        <option value="esports">11 · 动感红黑</option>
+      </select>
+      <div class="st-note">切换皮肤会同时换上该皮肤配套的背景（已导入自定义背景时保留自定义背景）。液态玻璃皮肤下可拖动卡片标题移动卡片、拖动边缘或四角调整大小，靠近窗口边缘或其他卡片时自动吸附；双击卡片标题铺满所在空白区域；“重置布局”恢复默认排列。</div>
+    </section>
+    </details>
+    <details class="st-fold" data-k="tr">
+      <summary><b>窗格透明度</b><span class="val num" id="st-tr-v">44</span><i class="chev"></i></summary>
+    <section>
+      <input type="range" id="st-tr" min="0" max="100" step="1">
+      <div class="st-hint"><span>0 不透明</span><span>100 完全透明</span></div>
+    </section>
+    </details>
+    <details class="st-fold" data-k="saver">
+      <summary><b>屏保模式</b><span class="val" id="st-sv-v">已关闭</span><i class="chev"></i></summary>
+    <section class="st-saver">
+      <div class="st-row sub"><span>启用屏保模式</span><label class="switch"><input type="checkbox" id="st-sv"><i></i></label></div>
+      <div class="st-row sub"><span>无操作多久后进入</span><span class="val num" id="st-svm-v">10 分钟</span></div>
+      <input type="range" id="st-svm" min="5" max="120" step="5">
+      <div class="st-hint"><span>5 分钟</span><span>120 分钟</span></div>
+      <button class="sbtn primary" id="st-svtest"><i class="ic" style="--i:url(icons/monitor.svg)"></i>进入屏保模式</button>
+      <div class="st-note">点上面按钮立即进入屏保；打开开关后，电脑在设定时间内没有鼠标、键盘操作时，自动全屏显示监视器，隐藏标题栏、全部按钮和鼠标；移动鼠标、点击或按任意键即退出，回到原来的窗口。</div>
+    </section>
+    </details>
+    <details class="st-fold" data-k="fanprobe">
+      <summary><b>风扇探测（EC）</b><span class="val" id="st-fp-v">--</span><i class="chev"></i></summary>
+    <section class="st-fanprobe">
+      <div class="st-row sub"><span>本机主板</span><span class="val" id="st-fp-board">--</span></div>
+      <div class="st-row sub"><span>机型配置</span><span class="val" id="st-fp-prof">--</span></div>
+      <div class="st-row sub"><span>EC 风扇读数</span><span class="val num" id="st-fp-now">--</span></div>
+      <div class="st-row sub"><span>启动时自动读取 <small class="val" id="st-fp-autov">--</small></span><label class="switch"><input type="checkbox" id="st-fp-auto" checked><i></i></label></div>
+      <div class="st-row sub"><span>配置文件</span><span class="val st-fp-path" id="st-fp-path">--</span></div>
+      <div class="st-fp-run" id="st-fp-run" hidden>
+        <div class="fp-head"><b>风扇探测中</b><span class="fp-pct num" id="st-fp-pct">0%</span></div>
+        <ol class="fp-steps"><li data-k="idle"><b>1</b>空闲</li><li data-k="load"><b>2</b>满载</li><li data-k="cool"><b>3</b>冷却</li></ol>
+        <div class="fp-bar"><i id="st-fp-bar"></i></div>
+        <div class="fp-info"><span id="st-fp-txt"></span></div>
+      </div>
+      <div class="st-fp-msg" id="st-fp-msg" hidden></div>
+      <div class="st-btns">
+        <button class="sbtn primary" id="st-fp-go"><i class="ic" style="--i:url(icons/radar.svg)"></i><span>开始风扇探测</span></button>
+        <button class="sbtn" id="st-fp-auth" hidden>授权读取</button>
+        <button class="sbtn" id="st-fp-no" hidden>取消</button>
+      </div>
+      <div class="st-note">笔记本 / 迷你主机的风扇由 EC 芯片控制，LHM 读不到时用这里探测。探测约 2.5 分钟：空闲 30 秒 → CPU 满载 70 秒（风扇会变响）→ 冷却 50 秒，自动找出风扇转速在 EC 里的位置并保存为本机配置，以后启动直接读取。只读取 EC、不写入；需要 PawnIO 驱动和一次管理员授权（UAC）。</div>
+    </section>
+    </details>
+    <details class="st-fold" data-k="sbar">
+      <summary><b>状态栏</b><span class="val" id="st-sb-v">顶部 · 100%</span><i class="chev"></i></summary>
+    <section class="st-sbar">
+      <div class="st-row sub st-logo-row"><span>徽章图标</span>
+        <div class="st-logo"><div class="st-logo-pv" id="st-logo-pv"><i></i><em>PRM</em></div>
+          <button class="sbtn" id="st-logo-pick">选择图片 / GIF…</button><button class="sbtn" id="st-logo-reset">恢复默认</button>
+          <input type="file" id="st-logo-file" accept="image/*,.gif,.webp" hidden></div></div>
+      <div class="st-note" id="st-logo-msg">支持 PNG / JPG / GIF / WEBP，GIF 会循环播放；建议用正方形、透明背景的图片。</div>
+      <div class="st-row sub"><span>主程序最小化时切换为小状态栏</span><label class="switch"><input type="checkbox" id="st-sbmin"><i></i></label></div>
+      <div class="st-row sub"><span>最小化时隐藏任务栏图标（含 LHM / CPU-Z / GPU-Z）</span><label class="switch"><input type="checkbox" id="st-sbtask"><i></i></label></div>
+      <div class="st-row sub"><span>自动隐藏（鼠标碰到停靠边缘时滑出）</span><label class="switch"><input type="checkbox" id="st-sbauto"><i></i></label></div>
+      <div class="st-row sub"><span>停靠位置</span><div class="seg" id="st-sbedge"><button data-v="top">上</button><button data-v="bottom">下</button><button data-v="left">左</button><button data-v="right">右</button><button data-v="float">悬停</button></div></div>
+      <div class="st-row sub"><span>大小</span><span class="val num" id="st-sbsc-v">100%</span></div>
+      <input type="range" id="st-sbsc" min="70" max="160" step="5">
+      <div class="st-row sub"><span>适配屏幕（铺满停靠的那条边）</span><label class="switch"><input type="checkbox" id="st-sbfit"><i></i></label></div>
+      <button class="sbtn" id="st-sbreset">恢复默认位置和大小</button>
+      <div class="st-note">按住状态栏左侧徽章拖动：拖到屏幕边缘附近松开会吸附到该边缘（可自动隐藏），在其他位置松开则悬停在那里；停靠位置选“悬停”后可拖到任意位置（包括屏幕边缘），不再吸附，要重新贴边请选上 / 下 / 左 / 右；拖动末端把手调整长度（收起 / 展开图块，最短只留 PRM 徽章），按住 Shift 拖动调整整体大小。徽章　单击：提示操作　双击：适配屏幕　三击：顺序随主。右击徽章打开菜单（隐藏、设置、最大化等）。</div>
+    </section>
+    </details>
+    <details class="st-fold" id="st-fold" data-k="custom">
+      <summary><b>个性化设置</b><span class="val" id="st-fold-v">仪表颜色 · 背景 · 动画</span><i class="chev"></i></summary>
+    <section>
+      <div class="st-row"><b>仪表颜色</b><span class="val" id="st-gc-v">跟随主题</span></div>
+      <div class="swatches" id="swatches"></div>
+      <div class="st-note">点“+”可从调色板选任意颜色；温度数字保持橙色，告警保持红色。</div>
+    </section>
+      <section>
+      <div class="st-row"><b>背景</b><span class="val" id="st-bg-v">主题自带</span></div>
+      <div class="bg-list" id="bg-list"></div>
+      <div class="st-btns">
+        <button class="sbtn" id="st-import">导入图片 / 动画…</button>
+        <button class="sbtn" id="st-delbg" disabled>删除所选</button>
+        <input type="file" id="st-file" accept="image/*,video/mp4,video/webm,.mp4,.webm,.m4v,.mov,.gif,.webp" hidden>
+      </div>
+      <div class="st-note" id="st-up-msg">支持 PNG / JPG / GIF / WEBP 图片和 MP4 / WEBM 视频。视频会循环播放，铺满整个窗口。</div>
+      <div class="st-grid">
+        <label>填充方式</label>
+        <select id="st-fit"><option value="cover">铺满窗口（裁掉多余部分）</option><option value="contain">完整显示（留边）</option><option value="fill">拉伸铺满</option></select>
+        <label>背景暗化</label>
+        <div class="inl"><input type="range" id="st-dim" min="0" max="80" step="5"><span class="num" id="st-dim-v">0</span></div>
+        <label>动画速度</label>
+        <select id="st-speed"><option value="0.5">0.5 倍</option><option value="0.75">0.75 倍</option><option value="1">正常</option><option value="1.5">1.5 倍</option><option value="2">2 倍</option></select>
+        <label>动态背景</label>
+        <label class="chk"><input type="checkbox" id="st-anim"> 播放动画（也可双击左上角图标）</label>
+      </div>
+    </section>
+    </details>
+  </div>
+  <div class="st-foot">
+    <button class="sbtn" id="st-about"><i class="ic" style="--i:url(icons/info.svg)"></i>关于</button>
+    <span class="grow"></span>
+    <button class="sbtn" id="st-default">恢复默认</button>
+    <button class="sbtn" id="st-done">关闭</button>
+  </div>
+</div>
+
+<!-- 关于 -->
+<div id="about-mask" class="hidden"></div>
+<div id="about" class="popup hidden">
+  <div class="st-head"><b>关于</b><button class="x" id="ab-close" title="关闭">×</button></div>
+  <div class="ab-body">
+    <div class="ab-hero">
+      <div class="ab-logo ic" id="ab-logo"></div>
+      <div><div class="ab-name">电脑资源监视器</div><div class="ab-ver">PC Resource Monitor <b>Beta 6.8.2</b></div></div>
+    </div>
+    <div class="ab-grid">
+      <label>开发者</label><span>Chang X</span>
+      <label>开发工具</label><span>Claude + Codex</span>
+      <label>开发技术</label><span>WebView2 + Python</span>
+      <label>E-mail</label><span><a href="mailto:zx9728@163.com">zx9728@163.com</a></span>
+    </div>
+    <div class="ab-sec">第三方组件及官方条款</div>
+    <div class="ab-note">以下组件版权归各自所有者，本程序仅在你点击对应“启用”按钮时调用，未作修改。</div>
+    <details class="ab-lic" data-file="licenses/LHM.txt">
+      <summary><b>LibreHardwareMonitor</b><span>Mozilla Public License 2.0</span><i class="chev"></i></summary>
+      <div class="ab-sum">© LibreHardwareMonitor contributors · 开源软件，按 MPL-2.0 分发，源代码：github.com/LibreHardwareMonitor/LibreHardwareMonitor</div>
+      <pre class="ab-text">正在读取…</pre>
+    </details>
+    <details class="ab-lic" data-file="licenses/CPU-Z.txt">
+      <summary><b>CPU-Z（ROG 版）</b><span>CPUID 最终用户许可协议</span><i class="chev"></i></summary>
+      <div class="ab-sum">© CPUID · 免费软件，可自由使用和再分发；所有权利归 CPUID 所有。</div>
+      <pre class="ab-text">正在读取…</pre>
+    </details>
+    <details class="ab-lic" data-file="licenses/GPU-Z.txt">
+      <summary><b>GPU-Z</b><span>TechPowerUp 使用条款</span><i class="chev"></i></summary>
+      <div class="ab-sum">© TechPowerUp · 个人和商业用途均可免费使用，但不得作为商业软件包的一部分再分发。</div>
+      <pre class="ab-text">正在读取…</pre>
+    </details>
+  </div>
+  <div class="st-foot"><button class="sbtn" id="ab-ok">确定</button></div>
+</div>
+
+<div id="tip" class="hidden"></div>
+<div id="toast" class="hidden"></div>
+<script src="themes.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

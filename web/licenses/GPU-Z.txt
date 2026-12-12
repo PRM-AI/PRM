@@ -1,0 +1,11 @@
+TechPowerUp GPU-Z
+(c) 2007-2026 TechPowerUp (www.techpowerup.com)
+https://www.techpowerup.com/gpuz/
+
+官方使用条款（摘自 TechPowerUp GPU-Z 官方下载页）：
+"GPU-Z is free to use for personal and commercial usage. However, you may not redistribute GPU-Z as part of a commercial package."
+
+中文对照：
+GPU-Z 可免费用于个人和商业用途，但不得将 GPU-Z 作为商业软件包的一部分再分发。
+
+本程序仅在用户点击“启用GPU-Z”时启动未经修改的 GPU-Z，不对其收费，也不作为商业软件包出售。GPU-Z 的全部权利归 TechPowerUp 所有。
