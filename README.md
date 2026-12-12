@@ -15,7 +15,7 @@ py main.py
 
 ## 构建 EXE
 - Windows：双击 `build_windows.bat`（标准 PyInstaller 构建），输出 `dist\PC_Resource_Monitor_Beta6.8.4.exe`。
-- 其他系统：`tools/repack_exe.py`（以 Beta6.3.1 网页版 exe 为底重新封装，需 Python 3.13）。
+- 其他方式：`tools/repack_exe.py`（以上一版发布的 exe 为底，换上本目录的程序模块和 web 文件夹重新封装，需 Python 3.13）。
 
 ## 笔记本 / 迷你主机的风扇转速（6.8.0）
 LHM 读不到风扇时，打开 设置 → 风扇探测（EC），或液态玻璃皮肤风扇卡片上的“风扇探测”，约 2.5 分钟自动找出本机风扇在 EC 里的位置。需要 PawnIO 驱动（以管理员身份运行一次附带的 LibreHardwareMonitor，按提示安装）和一次 UAC 授权。只读取 EC，不写入。
@@ -49,4 +49,3 @@ LHM 读不到风扇时，打开 设置 → 风扇探测（EC），或液态玻�
 | `tests/` | 自动化测试 |
 | `LibreHardwareMonitor.zip`、`CPU-Z.zip`、`GPU-Z.exe` | 随包第三方组件（点击“启用”按钮时才调用） |
 | `MPL-2.0.txt`、`THIRD-PARTY-NOTICES.txt` | 第三方许可 |
-| `附带素材_背景视频/` | 旧版交付包里的背景视频素材，程序不直接使用，可在“设置 → 个性化 → 导入图片 / 动画”导入 |
