@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PC Resource Monitor Beta 6.8.2</title>
+<title>PC Resource Monitor Beta 6.8.3</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -33,7 +33,7 @@
   <header>
     <div class="logo ic" id="logo" data-tip="logo"></div>
     <div class="titles" data-tip="title">
-      <h1>电脑资源监视器 <span class="ver">Beta6.8.2</span></h1>
+      <h1>电脑资源监视器 <span class="ver">Beta6.8.3</span></h1>
       <div class="sub" id="subtitle">正在读取电脑型号…</div>
     </div>
     <div class="hud" id="hud">
@@ -59,6 +59,8 @@
         <button class="hbtn" id="b-full" data-tip="b-full" style="--k:2"><i class="ic" style="--i:url(icons/fullscreen.svg)"></i><span>全屏</span></button>
         <button class="hbtn" id="b-settings" style="--k:1"><i class="ic" style="--i:url(icons/gear.png)"></i><span>设置</span></button>
       </div>
+      <!-- 6.8.3：有新版本时显示（小红点 + 版本号），点击打开 设置 → 在线升级 -->
+      <button class="hbtn upd-pill" id="b-upd" data-tip="b-upd" hidden><b class="upd-dot"></b><span id="b-upd-t">新版本</span></button>
       <button class="hbtn fn-main" id="b-fn"><i class="ic" style="--i:url(icons/grid.png)"></i><span>功能</span><i class="chev"></i></button>
     </div>
   </header>
@@ -175,6 +177,27 @@
       <div class="st-note">切换皮肤会同时换上该皮肤配套的背景（已导入自定义背景时保留自定义背景）。液态玻璃皮肤下可拖动卡片标题移动卡片、拖动边缘或四角调整大小，靠近窗口边缘或其他卡片时自动吸附；双击卡片标题铺满所在空白区域；“重置布局”恢复默认排列。</div>
     </section>
     </details>
+    <details class="st-fold" data-k="update" id="st-upd-fold">
+      <summary><b>在线升级</b><b class="upd-dot" id="st-upd-dot" hidden></b><span class="val" id="st-upd-v">--</span><i class="chev"></i></summary>
+    <section class="st-update">
+      <div class="st-row sub"><span>当前版本</span><span class="val num" id="st-upd-cur">--</span></div>
+      <div class="st-row sub"><span>最新版本</span><span class="val num" id="st-upd-new">--</span></div>
+      <div class="st-row sub"><span>检查更新</span><div class="seg" id="st-upd-mode"><button data-v="auto">自动下载</button><button data-v="notify">只提醒</button><button data-v="off">关闭</button></div></div>
+      <div class="st-upd-run" id="st-upd-run" hidden>
+        <div class="fp-head"><b id="st-upd-runt">正在下载</b><span class="fp-pct num" id="st-upd-pct">0%</span></div>
+        <div class="fp-bar"><i id="st-upd-bar"></i></div>
+      </div>
+      <div class="st-fp-msg" id="st-upd-msg" hidden></div>
+      <details class="st-upd-notes" id="st-upd-notes" hidden><summary>更新内容</summary><pre id="st-upd-notes-t"></pre></details>
+      <div class="st-btns">
+        <button class="sbtn primary" id="st-upd-go"><i class="ic" style="--i:url(icons/refresh.png)"></i><span>检查更新</span></button>
+        <button class="sbtn" id="st-upd-cancel" hidden>取消下载</button>
+        <button class="sbtn" id="st-upd-skip" hidden>跳过这个版本</button>
+        <button class="sbtn" id="st-upd-page">发布页面</button>
+      </div>
+      <div class="st-note">自动下载：启动 20 秒后和每 6 小时检查一次，有新版本就在后台下载并核对 SHA256，下载好后点“重启并升级”即可，不会自己重启。只提醒：只显示右上角的新版本提示。升级时旧版本改名为 .bak 留在原文件夹，程序文件名不变，桌面快捷方式照常可用；新版本启动失败会自动换回旧版本。设置、背景、风扇 EC 配置都保存在 %APPDATA%\ResourceMonitor，升级后原样保留。</div>
+    </section>
+    </details>
     <details class="st-fold" data-k="tr">
       <summary><b>窗格透明度</b><span class="val num" id="st-tr-v">44</span><i class="chev"></i></summary>
     <section>
@@ -279,7 +302,7 @@
   <div class="ab-body">
     <div class="ab-hero">
       <div class="ab-logo ic" id="ab-logo"></div>
-      <div><div class="ab-name">电脑资源监视器</div><div class="ab-ver">PC Resource Monitor <b>Beta 6.8.2</b></div></div>
+      <div><div class="ab-name">电脑资源监视器</div><div class="ab-ver">PC Resource Monitor <b>Beta 6.8.3</b></div></div>
     </div>
     <div class="ab-grid">
       <label>开发者</label><span>Chang X</span>

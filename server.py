@@ -12,9 +12,12 @@
   POST /api/window?act=reset     重置窗口大小（重置布局）
   POST /api/fan_probe?act=start  风扇探测：开始 / act=cancel 取消（6.8.0）；act=auth 授权读取、auto_on / auto_off（6.8.2）
   POST /api/ec_push?token=x      EC 辅助进程推送风扇数据 / 探测进度（6.8.0，口令校验）
+  GET  /api/update               在线升级状态（6.8.3，同时随 /api/data 每秒下发）
+  POST /api/update?act=check     检查更新；act=download / cancel / skip / ack / apply（启动升级程序并退出）
+  POST /api/open_url?url=x       用默认浏览器打开本项目的 Releases 页面
   GET  /media/<文件>             自定义背景文件（支持 Range，视频可流畅循环）
 """
-import json, logging, mimetypes, os, re, shutil, threading, time, uuid
+import json, logging, mimetypes, os, re, shutil, sys, threading, time, uuid
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, unquote
 
@@ -35,7 +38,8 @@ DEFAULT_SETTINGS = dict(ec_auto=True, theme="galaxy", gauge_color=None, panel_tr
                         saver_on=False, saver_min=10, st_fold_open=False,
                         ui_skin="liquid", free_layout=None, free_z=None, sb_order=None, sb_pin=False,
                         sb_min=True, sb_taskbar=True, sb_edge="top", sb_t=0.5, sb_scale=1.0, sb_fit=False,
-                        sb_fx=0.3, sb_fy=0.2, sb_logo=None, st_folds=None, sb_len=None, fan_hint_shown=False)
+                        sb_fx=0.3, sb_fy=0.2, sb_logo=None, st_folds=None, sb_len=None, fan_hint_shown=False,
+                        update_mode="auto", update_skip=None)
 
 
 class Settings:
@@ -157,7 +161,48 @@ class App:
         self.window_ctl = None          # pywebview 模式下由 main.py 设置：callable(act)
         self.stop_evt = threading.Event()
         self._paused = False
+        self.request_quit = None        # 6.8.3：升级程序启动后退出主程序（main.py 设置）
+        from updater import Updater
+        self.updater = Updater(self.settings)
+        self._first_hit = False
         threading.Thread(target=self._pump, daemon=True, name="pump").start()
+
+    def on_data_hit(self):
+        """网页取数据。第一次取到 = 界面已正常启动（升级后告诉升级程序新版本可用）。"""
+        self.last_hit = time.monotonic()
+        if not self._first_hit:
+            self._first_hit = True
+            try:
+                self.updater.mark_ok()
+            except Exception:
+                logging.exception("确认升级结果失败")
+
+    def update_action(self, act):
+        u = self.updater
+        if act == "check":
+            threading.Thread(target=u.check, daemon=True, name="update-check-now").start()
+        elif act == "download":
+            u.download()
+        elif act == "cancel":
+            u.cancel()
+        elif act == "skip":
+            u.skip()
+        elif act == "ack":
+            u.ack()
+        elif act == "apply":
+            ok, msg = u.apply([a for a in sys.argv[1:] if a.startswith("--") and not a.startswith("--updated")])
+            if ok:
+                def quit_later():
+                    time.sleep(0.8)
+                    try:
+                        if self.request_quit:
+                            self.request_quit()
+                    finally:
+                        time.sleep(10)
+                        os._exit(0)             # 窗口没能正常关闭时兜底退出，升级程序在等本进程退出
+                threading.Thread(target=quit_later, daemon=True, name="update-quit").start()
+            return dict(ok=ok, msg=msg, update=u.status())
+        return dict(ok=True, update=u.status())
 
     def _pump(self):
         """每秒采集一次；前端超过 IDLE_SEC 未请求则暂停重型采集与 LHM 轮询。"""
@@ -176,6 +221,10 @@ class App:
             if not idle or self.latest is None:
                 try:
                     snapshot = self.collector.sample()
+                    try:
+                        snapshot["update"] = self.updater.status()      # 6.8.3：在线升级状态随数据每秒发给网页
+                    except Exception:
+                        logging.exception("读取升级状态失败")
                     payload = json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
                     self.latest = snapshot
                     self.latest_json = payload
@@ -271,11 +320,13 @@ def make_server(app, port=0):
             u = urlparse(self.path)
             p = unquote(u.path)
             if p == "/api/data":
-                app.last_hit = time.monotonic()
+                app.on_data_hit()
                 # latest_json 是不可变 bytes；赋值为原子引用替换，读端无需持锁。
                 return self._send(200, app.latest_json, extra={"X-Content-Type-Options": "nosniff"})
             if p == "/api/settings":
                 return self._json(app.settings.data)
+            if p == "/api/update":
+                return self._json(app.updater.status())
             if p.startswith("/media/"):
                 return self._file(os.path.join(MEDIA_DIR, os.path.basename(p)))
             if p in ("/", ""):
@@ -360,6 +411,16 @@ def make_server(app, port=0):
                         return self._json({"error": "bad size"}, 400)
                     data = json.loads(self.rfile.read(n) or b"{}")
                     return self._json(ec.on_push(data if isinstance(data, dict) else {}))
+                if u.path == "/api/update":             # 6.8.3：在线升级 check / download / cancel / skip / ack / apply
+                    return self._json(app.update_action(q.get("act", "")))
+                if u.path == "/api/open_url":           # 6.8.3：用默认浏览器打开 Releases 页面（只允许本项目的 GitHub 地址）
+                    from updater import UPDATE_RELEASES_PAGE
+                    url = q.get("url", "")
+                    if not url.startswith(UPDATE_RELEASES_PAGE):
+                        return self._json({"error": "forbidden"}, 403)
+                    import webbrowser
+                    webbrowser.open(url)
+                    return self._json({"ok": True})
                 if u.path == "/api/window":
                     res = app.window_ctl(q.get("act", ""), q) if app.window_ctl else None
                     return self._json(dict(ok=True, **(res or {})))

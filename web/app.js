@@ -1,4 +1,4 @@
-// 电脑资源监视器 Beta6.7.9 网页版 · 界面逻辑
+// 电脑资源监视器 Beta6.8.3 网页版 · 界面逻辑
 // 数据：每秒 GET /api/data（Python 后台采集，逻辑同 5.75）；设置：GET/POST /api/settings。
 (() => {
   "use strict";
@@ -1659,6 +1659,7 @@
     }
     updateFans(fanKeep(d.fans || {}), g);
     updateTops(d.procs);
+    if (d.update) syncUpd(d.update);           // 6.8.3：在线升级状态
     // 内存
     const m = d.mem;
     $("mem-pct").textContent = Math.round(m.percent);
@@ -1896,10 +1897,97 @@
     }
   }
 
-  function toast(msg) {
+  function toast(msg, ms = 5000) {
     const t = $("toast"); t.textContent = msg; t.classList.remove("hidden");
-    clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add("hidden"), 5000);
+    clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add("hidden"), ms);
   }
+
+  // ------------------------------------------------------------------ 6.8.3 在线升级
+  // 状态随 /api/data 每秒下发（d.update）；按钮调用 POST /api/update?act=check / download / cancel / skip / ack / apply
+  let U = null, updNoticeDone = false, updNotesSrc = null;
+  const UPD_HAS = ["available", "downloading", "ready", "applying"];
+  const updMB = (b) => (b / 2 ** 20).toFixed(1) + " MB";
+  const updNotes = (s) => String(s || "").replace(/\r\n/g, "\n").replace(/\*\*/g, "").replace(/`/g, "").replace(/^#{1,6}\s*/gm, "").trim();
+  async function updAct(act) {
+    const r = await post("/api/update?act=" + act);
+    if (r && r.update) syncUpd(r.update);
+    return r || {};
+  }
+  function syncUpd(u) {
+    if (!u || !$("b-upd")) return;
+    U = u;
+    const st = u.state, ver = u.latest, has = !!ver && UPD_HAS.includes(st), dl = st === "downloading", ready = st === "ready";
+    const pct = u.total ? clamp(Math.round((u.done / u.total) * 100), 0, 100) : 0;
+    // 标题栏：有新版本时显示小红点 + 版本号；下载好后变成“重启升级”
+    const pill = $("b-upd"), showPill = has && !u.skipped;
+    pill.hidden = !showPill; pill.classList.toggle("ready", ready);
+    if (showPill) $("b-upd-t").textContent = st === "applying" ? "正在升级…" : ready ? `重启升级到 ${ver}` : dl ? `新版本 ${ver} · ${pct}%` : `新版本 ${ver}`;
+    $("st-upd-dot").hidden = !showPill;
+    document.querySelectorAll("header .ver").forEach((e) => (e.textContent = "Beta" + u.current));
+    // 设置 → 在线升级
+    $("st-upd-cur").textContent = "Beta " + u.current;
+    $("st-upd-new").textContent = ver ? `Beta ${ver}${u.date ? "（" + u.date + "）" : ""}` : st === "checking" ? "检查中…" : "--";
+    $("st-upd-v").textContent = st === "checking" ? "正在检查…" : dl ? `下载中 ${pct}%` : ready ? `${ver} 已下载` : st === "available" ? `发现新版本 ${ver}`
+      : st === "applying" ? "正在升级…" : st === "latest" ? "已是最新" : st === "error" ? "检查失败" : { auto: "自动下载", notify: "只提醒", off: "已关闭" }[u.mode] || "--";
+    document.querySelectorAll("#st-upd-mode button").forEach((b) => b.classList.toggle("on", b.dataset.v === u.mode));
+    $("st-upd-run").hidden = !dl;
+    if (dl) {
+      $("st-upd-runt").textContent = `正在下载 ${ver}` + (u.total ? ` · ${updMB(u.done)} / ${updMB(u.total)}` : u.done ? ` · ${updMB(u.done)}` : "");
+      $("st-upd-pct").textContent = pct + "%";
+      $("st-upd-bar").style.transform = `scaleX(${pct / 100})`;
+    }
+    const msg = $("st-upd-msg"), t = u.last_check ? new Date(u.last_check * 1000).toTimeString().slice(0, 5) : "";
+    let m = "", ok = true;
+    if (st === "error") { m = "检查 / 下载失败：" + (u.error || "未知错误") + "。可以稍后再试，或到发布页面手动下载。"; ok = false; }
+    else if (has && u.failed) { m = `上次升级到 ${ver} 没有成功，已自动换回当前版本。可以再试一次，或到发布页面手动下载。`; ok = false; }
+    else if (has && !u.frozen) { m = "当前是源码运行，不能自动替换程序：请到发布页面下载新版本，或用 git 拉取最新源码。"; ok = false; }
+    else if (ready) m = "新版本已下载并通过 SHA256 校验。点“重启并升级”：程序会关闭、替换后自动重新打开，设置和布局都会保留。";
+    else if (st === "latest") m = `已是最新版本${t ? "（" + t + " 检查）" : ""}。`;
+    else if (st === "available" && u.skipped) m = `已跳过 ${ver}，有更新的版本时再提醒。`;
+    msg.hidden = !m; msg.className = "st-fp-msg " + (ok ? "ok" : "bad"); msg.textContent = m;
+    const notes = has ? updNotes(u.notes) : "";
+    $("st-upd-notes").hidden = !notes;
+    if (notes !== updNotesSrc) { updNotesSrc = notes; $("st-upd-notes-t").textContent = notes; }
+    const go = $("st-upd-go");
+    go.disabled = st === "checking" || dl || st === "applying";
+    go.querySelector("span").textContent = st === "checking" ? "正在检查…" : dl ? "下载中…" : st === "applying" ? "正在升级…"
+      : ready ? "重启并升级" : st === "available" && u.frozen ? "下载新版本" : "检查更新";
+    go.classList.toggle("ready", ready);
+    $("st-upd-cancel").hidden = !dl;
+    $("st-upd-skip").hidden = !(has && !dl && st !== "applying" && !u.skipped);
+    // 升级完成 / 失败回滚后的提示（只显示一次）
+    if (u.notice && !updNoticeDone) {
+      updNoticeDone = true;
+      const n = u.notice;
+      if (n.kind === "updated") toast(`已升级到 Beta ${n.version}${n.frm ? "（原 " + n.frm + "）" : ""}，设置和布局都已保留。更新内容见 设置 → 在线升级。`, 9000);
+      else toast(`升级到 Beta ${n.version} 没有成功，已自动换回 Beta ${n.frm}。${n.msg ? "原因：" + n.msg : ""}`, 12000);
+      if (n.kind === "updated" && n.notes) { updNotesSrc = updNotes(n.notes); $("st-upd-notes-t").textContent = updNotesSrc; $("st-upd-notes").hidden = false; }
+      updAct("ack");
+    }
+  }
+  async function updApply() {
+    const r = await updAct("apply");
+    toast(r.msg || (r.ok ? "正在升级…" : "升级没有开始"), 8000);
+  }
+  function openUpdSettings() {
+    if ($("settings").classList.contains("hidden")) $("b-settings").click();
+    const f = $("st-upd-fold"); f.open = true;
+    setTimeout(() => f.scrollIntoView({ block: "start", behavior: "smooth" }), 50);
+  }
+  $("b-upd").onclick = (e) => { e.stopPropagation(); if (U && U.state === "ready" && U.frozen) updApply(); else openUpdSettings(); };
+  $("st-upd-go").onclick = () => {
+    if (U && U.state === "ready") return updApply();
+    if (U && U.state === "available" && U.frozen) return updAct("download");
+    updAct("check");
+  };
+  $("st-upd-cancel").onclick = () => updAct("cancel");
+  $("st-upd-skip").onclick = () => updAct("skip");
+  $("st-upd-page").onclick = () => post("/api/open_url?url=" + encodeURIComponent((U && U.page) || "https://github.com/PRM-AI/PRM/releases"));
+  document.querySelectorAll("#st-upd-mode button").forEach((b) => (b.onclick = () => {
+    save({ update_mode: b.dataset.v });
+    if (U) { U.mode = b.dataset.v; syncUpd(U); }
+    if (b.dataset.v !== "off" && U && (U.state === "idle" || U.state === "error")) updAct("check");
+  }));
 
   // ------------------------------------------------------------------ 性能面板（原型保留）
   let rafFrames = 0, vFrames = 0, rfps = 0, vfps = 0, rafOn = false;
@@ -2179,6 +2267,7 @@
     if (key === "dsash") return "左右拖动调整磁盘卡片宽度";
     if (key === "b-theme") return `切换主题（配色和背景）\n当前：${theme.name}` + (customItem() ? "\n正在使用自定义背景，主题只改变配色" : "");
     if (key === "b-perf") return "显示背景帧率和各进程的 CPU、内存占用";
+    if (key === "b-upd") return U && U.state === "ready" ? `新版本 ${U.latest} 已下载并校验\n单击：关闭程序、替换后自动重新打开（设置和布局保留）` : "有新版本\n单击：打开 设置 → 在线升级，查看更新内容并下载";
     if (key === "b-full") return isFull ? "退出全屏（Esc 或 F11）" : "全屏显示，按屏幕分辨率自动排版（F11 切换，Esc 退出）";
     if (key.startsWith("b-")) { const n = key.slice(2); return { LHM: "LibreHardwareMonitor：读取温度、电压、功耗和 GPU 数据\n启动时需要管理员授权", "CPU-Z": "打开 CPU-Z（需要管理员授权）", "GPU-Z": "打开 GPU-Z（需要管理员授权）" }[n]; }
     if (key === "sb-cpu" && c) return `CPU 使用率：${Math.round(c.load)}%\n温度：${c.temp ?? NA}°C　频率：${c.mhz ?? NA} MHz\n功耗：${c.power == null ? NA : c.power.toFixed(1) + " W"}\n单击：在主界面定位 CPU 窗格　拖动：调整顺序`;

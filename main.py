@@ -1,4 +1,4 @@
-"""PC Resource Monitor（电脑资源监视器）Beta 6.8.2 网页版
+"""PC Resource Monitor（电脑资源监视器）Beta 6.8.3 网页版
 
 界面：web/ 下的 HTML/CSS/JS，用 pywebview 在 Windows 上通过 WebView2（Edge 内核）显示，
       背景图片 / 视频由显卡解码和合成。
@@ -12,7 +12,7 @@ import json, logging, os, sys, threading, time
 try:
     from config import APP_TITLE
 except Exception:
-    APP_TITLE = "PC Resource Monitor Beta 6.8.2"
+    APP_TITLE = "PC Resource Monitor Beta 6.8.3"
 
 
 def base_dir():
@@ -633,6 +633,7 @@ def run_webview(app, url):
         return ctl(act)
 
     app.window_ctl = ctl2
+    app.request_quit = lambda: window.destroy()       # 6.8.3：升级时和点关闭按钮一样收尾（保存窗口位置等）
     # 全屏切换时 pywebview 会把窗口设为“最大化”再恢复，这期间的事件不算用户最大化
     window.events.maximized += lambda: (time.monotonic() > state.get("fs_until", 0)) and state.update(max=True)
     window.events.restored += lambda: (time.monotonic() > state.get("fs_until", 0)) and state.update(max=False)
@@ -702,6 +703,9 @@ def main():
     if "--ec-helper" in sys.argv:          # 6.8.0：以管理员身份运行的 EC 辅助进程（只读 EC，不显示窗口）
         from process.ec_helper import main as ec_helper_main
         sys.exit(ec_helper_main(sys.argv))
+    if "--apply-update" in sys.argv:       # 6.8.3：下载好的新版本 exe 充当升级程序：替换旧 exe、启动、失败回滚
+        from updater import apply_main
+        sys.exit(apply_main(sys.argv))
     if os.name == "nt":
         try:
             import ctypes
@@ -722,6 +726,15 @@ def main():
     collector.ec.set_auto(app.settings.data.get("ec_auto", True) is not False)      # 6.8.2：启动时自动读取 EC
     url = "http://127.0.0.1:%d/index.html" % srv.server_address[1]
     logging.info("界面地址 %s", url)
+
+    def hard_quit():                       # 浏览器 / 只起服务模式：没有窗口可关，直接收尾退出
+        app.stop_evt.set()
+        try:
+            collector.close()
+        finally:
+            os._exit(0)
+    app.request_quit = hard_quit
+    app.updater.start()                    # 6.8.3：启动 20 秒后检查更新，之后每 6 小时一次（设置里可关闭）
     try:
         if "--serve" in sys.argv:          # 只起服务（测试用）
             print(url, flush=True)

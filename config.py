@@ -1,9 +1,9 @@
-"""PC Resource Monitor 全局常量与路径（Beta 6.8.2）。"""
+"""PC Resource Monitor 全局常量与路径（Beta 6.8.3）。"""
 import os
 import sys
 
 # ---- 版本
-APP_VERSION = "6.8.2"
+APP_VERSION = "6.8.3"
 APP_TITLE = f"PC Resource Monitor Beta {APP_VERSION}"
 APP_TITLE_CN = f"电脑资源监视器 Beta{APP_VERSION}"
 
@@ -38,6 +38,12 @@ BASE = os.environ.get("APPDATA") or os.path.expanduser("~")
 CONFIG_PATH = os.path.join(BASE, "ResourceMonitor", "layout.json")
 LHM_PORT = 8085
 LHM_URL = f"http://127.0.0.1:{LHM_PORT}/data.json"
+
+# ---- 在线升级（6.8.3）：版本清单 latest.json 放在 GitHub Releases 最新版本的附件里；读不到时改用 GitHub 接口
+UPDATE_REPO = "PRM-AI/PRM"
+UPDATE_MANIFEST_URLS = [f"https://github.com/{UPDATE_REPO}/releases/latest/download/latest.json"]
+UPDATE_API_URL = f"https://api.github.com/repos/{UPDATE_REPO}/releases/latest"
+UPDATE_RELEASES_PAGE = f"https://github.com/{UPDATE_REPO}/releases"
 
 # 错误列表上限，避免长时间运行缓慢膨胀
 MAX_ERRORS = 20
