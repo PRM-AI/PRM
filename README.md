@@ -1,9 +1,9 @@
-# 电脑资源监视器 PC Resource Monitor Beta 6.8.3
+# 电脑资源监视器 PC Resource Monitor Beta 6.8.4
 
 WebView2 + Python 网页版资源监视器，内置 11 款 UI 皮肤。版本变更见 `更新记录.md`。
 
 ## 直接运行
-双击 `PC_Resource_Monitor_Beta6.8.3.exe`（需要 Microsoft Edge WebView2 Runtime，Windows 10/11 一般已自带）。
+双击 `PC_Resource_Monitor_Beta6.8.4.exe`（需要 Microsoft Edge WebView2 Runtime，Windows 10/11 一般已自带）。
 WebView2 窗口打不开时，双击 `浏览器模式运行.bat`，改用 Edge 应用窗口显示。
 
 ## 运行源码
@@ -14,7 +14,7 @@ py main.py
 ```
 
 ## 构建 EXE
-- Windows：双击 `build_windows.bat`（标准 PyInstaller 构建），输出 `dist\PC_Resource_Monitor_Beta6.8.3.exe`。
+- Windows：双击 `build_windows.bat`（标准 PyInstaller 构建），输出 `dist\PC_Resource_Monitor_Beta6.8.4.exe`。
 - 其他系统：`tools/repack_exe.py`（以 Beta6.3.1 网页版 exe 为底重新封装，需 Python 3.13）。
 
 ## 笔记本 / 迷你主机的风扇转速（6.8.0）

@@ -2,7 +2,7 @@
 chcp 65001 >nul
 setlocal EnableExtensions
 rem ============================================================
-rem  PC Resource Monitor Beta 6.8.3 — Windows 构建脚本
+rem  PC Resource Monitor Beta 6.8.4 — Windows 构建脚本
 rem  要求：Windows 10/11 x64、Python 3.11+（推荐 3.13 x64）
 rem        Microsoft Edge WebView2 Runtime
 rem ============================================================
@@ -40,7 +40,7 @@ if errorlevel 1 goto :fail
 echo [4/5] PyInstaller 打包（onefile + windowed）...
 py -m PyInstaller --clean --noconfirm ^
   --onefile --windowed ^
-  --name PC_Resource_Monitor_Beta6.8.3 ^
+  --name PC_Resource_Monitor_Beta6.8.4 ^
   --icon app.ico ^
   --collect-all webview ^
   --collect-all pythonnet ^
@@ -59,7 +59,7 @@ if errorlevel 1 goto :fail
 
 echo [5/5] 完成
 echo.
-echo 输出文件：dist\PC_Resource_Monitor_Beta6.8.3.exe
+echo 输出文件：dist\PC_Resource_Monitor_Beta6.8.4.exe
 echo 请在本机按《更新记录.md》中的验收清单做 Windows 实机验证。
 pause
 exit /b 0

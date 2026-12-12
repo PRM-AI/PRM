@@ -1,4 +1,4 @@
-// 电脑资源监视器 Beta6.8.3 网页版 · 界面逻辑
+// 电脑资源监视器 Beta6.8.4 网页版 · 界面逻辑
 // 数据：每秒 GET /api/data（Python 后台采集，逻辑同 5.75）；设置：GET/POST /api/settings。
 (() => {
   "use strict";

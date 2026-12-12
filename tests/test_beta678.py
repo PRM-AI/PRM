@@ -32,7 +32,7 @@ class Beta678Tests(unittest.TestCase):
 
     def test_all_groups_fold(self):
         keys = re.findall(r'<details class="st-fold"[^>]*data-k="(\w+)"', HTML)
-        self.assertEqual(keys, ["skin", "update", "tr", "saver", "fanprobe", "sbar", "custom"])   # 6.8.3：新增“在线升级”
+        self.assertEqual(keys, ["skin", "tr", "custom", "sbar", "fanprobe", "saver", "update"])   # 6.8.3 新增“在线升级”，6.8.4 调整顺序
         self.assertEqual(HTML.count("<details"), HTML.count("</details>"))
         self.assertIn("save({ st_folds: f })", JS)
 

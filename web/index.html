@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PC Resource Monitor Beta 6.8.3</title>
+<title>PC Resource Monitor Beta 6.8.4</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -33,7 +33,7 @@
   <header>
     <div class="logo ic" id="logo" data-tip="logo"></div>
     <div class="titles" data-tip="title">
-      <h1>电脑资源监视器 <span class="ver">Beta6.8.3</span></h1>
+      <h1>电脑资源监视器 <span class="ver">Beta6.8.4</span></h1>
       <div class="sub" id="subtitle">正在读取电脑型号…</div>
     </div>
     <div class="hud" id="hud">
@@ -157,9 +157,9 @@
 <div id="settings" class="popup hidden">
   <div class="st-head"><b>设置</b><button class="x" id="st-close" title="关闭">×</button></div>
   <div class="st-scroll">
-    <!-- 6.7.8：所有设置分组都可以折叠（同“个性化设置”），展开状态会记住 -->
+    <!-- 6.7.8：所有设置分组都可以折叠，展开状态会记住；6.8.4：按 界面风格 → 窗格透明 → 个性设置 → 小状态栏 → 风扇探测 → 屏保模式 → 在线升级 排列，名称统一 4 个字 -->
     <details class="st-fold" data-k="skin">
-      <summary><b>UI 界面风格</b><span class="val" id="st-skin-v">界面选择</span><i class="chev"></i></summary>
+      <summary><b>界面风格</b><span class="val" id="st-skin-v">界面选择</span><i class="chev"></i></summary>
     <section>
       <select id="st-skin" class="skin-select">
         <option value="cyberpunk">01 · 赛博朋克</option>
@@ -177,89 +177,15 @@
       <div class="st-note">切换皮肤会同时换上该皮肤配套的背景（已导入自定义背景时保留自定义背景）。液态玻璃皮肤下可拖动卡片标题移动卡片、拖动边缘或四角调整大小，靠近窗口边缘或其他卡片时自动吸附；双击卡片标题铺满所在空白区域；“重置布局”恢复默认排列。</div>
     </section>
     </details>
-    <details class="st-fold" data-k="update" id="st-upd-fold">
-      <summary><b>在线升级</b><b class="upd-dot" id="st-upd-dot" hidden></b><span class="val" id="st-upd-v">--</span><i class="chev"></i></summary>
-    <section class="st-update">
-      <div class="st-row sub"><span>当前版本</span><span class="val num" id="st-upd-cur">--</span></div>
-      <div class="st-row sub"><span>最新版本</span><span class="val num" id="st-upd-new">--</span></div>
-      <div class="st-row sub"><span>检查更新</span><div class="seg" id="st-upd-mode"><button data-v="auto">自动下载</button><button data-v="notify">只提醒</button><button data-v="off">关闭</button></div></div>
-      <div class="st-upd-run" id="st-upd-run" hidden>
-        <div class="fp-head"><b id="st-upd-runt">正在下载</b><span class="fp-pct num" id="st-upd-pct">0%</span></div>
-        <div class="fp-bar"><i id="st-upd-bar"></i></div>
-      </div>
-      <div class="st-fp-msg" id="st-upd-msg" hidden></div>
-      <details class="st-upd-notes" id="st-upd-notes" hidden><summary>更新内容</summary><pre id="st-upd-notes-t"></pre></details>
-      <div class="st-btns">
-        <button class="sbtn primary" id="st-upd-go"><i class="ic" style="--i:url(icons/refresh.png)"></i><span>检查更新</span></button>
-        <button class="sbtn" id="st-upd-cancel" hidden>取消下载</button>
-        <button class="sbtn" id="st-upd-skip" hidden>跳过这个版本</button>
-        <button class="sbtn" id="st-upd-page">发布页面</button>
-      </div>
-      <div class="st-note">自动下载：启动 20 秒后和每 6 小时检查一次，有新版本就在后台下载并核对 SHA256，下载好后点“重启并升级”即可，不会自己重启。只提醒：只显示右上角的新版本提示。升级时旧版本改名为 .bak 留在原文件夹，程序文件名不变，桌面快捷方式照常可用；新版本启动失败会自动换回旧版本。设置、背景、风扇 EC 配置都保存在 %APPDATA%\ResourceMonitor，升级后原样保留。</div>
-    </section>
-    </details>
     <details class="st-fold" data-k="tr">
-      <summary><b>窗格透明度</b><span class="val num" id="st-tr-v">44</span><i class="chev"></i></summary>
+      <summary><b>窗格透明</b><span class="val num" id="st-tr-v">44</span><i class="chev"></i></summary>
     <section>
       <input type="range" id="st-tr" min="0" max="100" step="1">
       <div class="st-hint"><span>0 不透明</span><span>100 完全透明</span></div>
     </section>
     </details>
-    <details class="st-fold" data-k="saver">
-      <summary><b>屏保模式</b><span class="val" id="st-sv-v">已关闭</span><i class="chev"></i></summary>
-    <section class="st-saver">
-      <div class="st-row sub"><span>启用屏保模式</span><label class="switch"><input type="checkbox" id="st-sv"><i></i></label></div>
-      <div class="st-row sub"><span>无操作多久后进入</span><span class="val num" id="st-svm-v">10 分钟</span></div>
-      <input type="range" id="st-svm" min="5" max="120" step="5">
-      <div class="st-hint"><span>5 分钟</span><span>120 分钟</span></div>
-      <button class="sbtn primary" id="st-svtest"><i class="ic" style="--i:url(icons/monitor.svg)"></i>进入屏保模式</button>
-      <div class="st-note">点上面按钮立即进入屏保；打开开关后，电脑在设定时间内没有鼠标、键盘操作时，自动全屏显示监视器，隐藏标题栏、全部按钮和鼠标；移动鼠标、点击或按任意键即退出，回到原来的窗口。</div>
-    </section>
-    </details>
-    <details class="st-fold" data-k="fanprobe">
-      <summary><b>风扇探测（EC）</b><span class="val" id="st-fp-v">--</span><i class="chev"></i></summary>
-    <section class="st-fanprobe">
-      <div class="st-row sub"><span>本机主板</span><span class="val" id="st-fp-board">--</span></div>
-      <div class="st-row sub"><span>机型配置</span><span class="val" id="st-fp-prof">--</span></div>
-      <div class="st-row sub"><span>EC 风扇读数</span><span class="val num" id="st-fp-now">--</span></div>
-      <div class="st-row sub"><span>启动时自动读取 <small class="val" id="st-fp-autov">--</small></span><label class="switch"><input type="checkbox" id="st-fp-auto" checked><i></i></label></div>
-      <div class="st-row sub"><span>配置文件</span><span class="val st-fp-path" id="st-fp-path">--</span></div>
-      <div class="st-fp-run" id="st-fp-run" hidden>
-        <div class="fp-head"><b>风扇探测中</b><span class="fp-pct num" id="st-fp-pct">0%</span></div>
-        <ol class="fp-steps"><li data-k="idle"><b>1</b>空闲</li><li data-k="load"><b>2</b>满载</li><li data-k="cool"><b>3</b>冷却</li></ol>
-        <div class="fp-bar"><i id="st-fp-bar"></i></div>
-        <div class="fp-info"><span id="st-fp-txt"></span></div>
-      </div>
-      <div class="st-fp-msg" id="st-fp-msg" hidden></div>
-      <div class="st-btns">
-        <button class="sbtn primary" id="st-fp-go"><i class="ic" style="--i:url(icons/radar.svg)"></i><span>开始风扇探测</span></button>
-        <button class="sbtn" id="st-fp-auth" hidden>授权读取</button>
-        <button class="sbtn" id="st-fp-no" hidden>取消</button>
-      </div>
-      <div class="st-note">笔记本 / 迷你主机的风扇由 EC 芯片控制，LHM 读不到时用这里探测。探测约 2.5 分钟：空闲 30 秒 → CPU 满载 70 秒（风扇会变响）→ 冷却 50 秒，自动找出风扇转速在 EC 里的位置并保存为本机配置，以后启动直接读取。只读取 EC、不写入；需要 PawnIO 驱动和一次管理员授权（UAC）。</div>
-    </section>
-    </details>
-    <details class="st-fold" data-k="sbar">
-      <summary><b>状态栏</b><span class="val" id="st-sb-v">顶部 · 100%</span><i class="chev"></i></summary>
-    <section class="st-sbar">
-      <div class="st-row sub st-logo-row"><span>徽章图标</span>
-        <div class="st-logo"><div class="st-logo-pv" id="st-logo-pv"><i></i><em>PRM</em></div>
-          <button class="sbtn" id="st-logo-pick">选择图片 / GIF…</button><button class="sbtn" id="st-logo-reset">恢复默认</button>
-          <input type="file" id="st-logo-file" accept="image/*,.gif,.webp" hidden></div></div>
-      <div class="st-note" id="st-logo-msg">支持 PNG / JPG / GIF / WEBP，GIF 会循环播放；建议用正方形、透明背景的图片。</div>
-      <div class="st-row sub"><span>主程序最小化时切换为小状态栏</span><label class="switch"><input type="checkbox" id="st-sbmin"><i></i></label></div>
-      <div class="st-row sub"><span>最小化时隐藏任务栏图标（含 LHM / CPU-Z / GPU-Z）</span><label class="switch"><input type="checkbox" id="st-sbtask"><i></i></label></div>
-      <div class="st-row sub"><span>自动隐藏（鼠标碰到停靠边缘时滑出）</span><label class="switch"><input type="checkbox" id="st-sbauto"><i></i></label></div>
-      <div class="st-row sub"><span>停靠位置</span><div class="seg" id="st-sbedge"><button data-v="top">上</button><button data-v="bottom">下</button><button data-v="left">左</button><button data-v="right">右</button><button data-v="float">悬停</button></div></div>
-      <div class="st-row sub"><span>大小</span><span class="val num" id="st-sbsc-v">100%</span></div>
-      <input type="range" id="st-sbsc" min="70" max="160" step="5">
-      <div class="st-row sub"><span>适配屏幕（铺满停靠的那条边）</span><label class="switch"><input type="checkbox" id="st-sbfit"><i></i></label></div>
-      <button class="sbtn" id="st-sbreset">恢复默认位置和大小</button>
-      <div class="st-note">按住状态栏左侧徽章拖动：拖到屏幕边缘附近松开会吸附到该边缘（可自动隐藏），在其他位置松开则悬停在那里；停靠位置选“悬停”后可拖到任意位置（包括屏幕边缘），不再吸附，要重新贴边请选上 / 下 / 左 / 右；拖动末端把手调整长度（收起 / 展开图块，最短只留 PRM 徽章），按住 Shift 拖动调整整体大小。徽章　单击：提示操作　双击：适配屏幕　三击：顺序随主。右击徽章打开菜单（隐藏、设置、最大化等）。</div>
-    </section>
-    </details>
     <details class="st-fold" id="st-fold" data-k="custom">
-      <summary><b>个性化设置</b><span class="val" id="st-fold-v">仪表颜色 · 背景 · 动画</span><i class="chev"></i></summary>
+      <summary><b>个性设置</b><span class="val" id="st-fold-v">仪表颜色 · 背景 · 动画</span><i class="chev"></i></summary>
     <section>
       <div class="st-row"><b>仪表颜色</b><span class="val" id="st-gc-v">跟随主题</span></div>
       <div class="swatches" id="swatches"></div>
@@ -286,6 +212,80 @@
       </div>
     </section>
     </details>
+    <details class="st-fold" data-k="sbar">
+      <summary><b>小状态栏</b><span class="val" id="st-sb-v">顶部 · 100%</span><i class="chev"></i></summary>
+    <section class="st-sbar">
+      <div class="st-row sub st-logo-row"><span>徽章图标</span>
+        <div class="st-logo"><div class="st-logo-pv" id="st-logo-pv"><i></i><em>PRM</em></div>
+          <button class="sbtn" id="st-logo-pick">选择图片 / GIF…</button><button class="sbtn" id="st-logo-reset">恢复默认</button>
+          <input type="file" id="st-logo-file" accept="image/*,.gif,.webp" hidden></div></div>
+      <div class="st-note" id="st-logo-msg">支持 PNG / JPG / GIF / WEBP，GIF 会循环播放；建议用正方形、透明背景的图片。</div>
+      <div class="st-row sub"><span>主程序最小化时切换为小状态栏</span><label class="switch"><input type="checkbox" id="st-sbmin"><i></i></label></div>
+      <div class="st-row sub"><span>最小化时隐藏任务栏图标（含 LHM / CPU-Z / GPU-Z）</span><label class="switch"><input type="checkbox" id="st-sbtask"><i></i></label></div>
+      <div class="st-row sub"><span>自动隐藏（鼠标碰到停靠边缘时滑出）</span><label class="switch"><input type="checkbox" id="st-sbauto"><i></i></label></div>
+      <div class="st-row sub"><span>停靠位置</span><div class="seg" id="st-sbedge"><button data-v="top">上</button><button data-v="bottom">下</button><button data-v="left">左</button><button data-v="right">右</button><button data-v="float">悬停</button></div></div>
+      <div class="st-row sub"><span>大小</span><span class="val num" id="st-sbsc-v">100%</span></div>
+      <input type="range" id="st-sbsc" min="70" max="160" step="5">
+      <div class="st-row sub"><span>适配屏幕（铺满停靠的那条边）</span><label class="switch"><input type="checkbox" id="st-sbfit"><i></i></label></div>
+      <button class="sbtn" id="st-sbreset">恢复默认位置和大小</button>
+      <div class="st-note">按住状态栏左侧徽章拖动：拖到屏幕边缘附近松开会吸附到该边缘（可自动隐藏），在其他位置松开则悬停在那里；停靠位置选“悬停”后可拖到任意位置（包括屏幕边缘），不再吸附，要重新贴边请选上 / 下 / 左 / 右；拖动末端把手调整长度（收起 / 展开图块，最短只留 PRM 徽章），按住 Shift 拖动调整整体大小。徽章　单击：提示操作　双击：适配屏幕　三击：顺序随主。右击徽章打开菜单（隐藏、设置、最大化等）。</div>
+    </section>
+    </details>
+    <details class="st-fold" data-k="fanprobe">
+      <summary><b>风扇探测</b><span class="val" id="st-fp-v">--</span><i class="chev"></i></summary>
+    <section class="st-fanprobe">
+      <div class="st-row sub"><span>本机主板</span><span class="val" id="st-fp-board">--</span></div>
+      <div class="st-row sub"><span>机型配置</span><span class="val" id="st-fp-prof">--</span></div>
+      <div class="st-row sub"><span>EC 风扇读数</span><span class="val num" id="st-fp-now">--</span></div>
+      <div class="st-row sub"><span>启动时自动读取 <small class="val" id="st-fp-autov">--</small></span><label class="switch"><input type="checkbox" id="st-fp-auto" checked><i></i></label></div>
+      <div class="st-row sub"><span>配置文件</span><span class="val st-fp-path" id="st-fp-path">--</span></div>
+      <div class="st-fp-run" id="st-fp-run" hidden>
+        <div class="fp-head"><b>风扇探测中</b><span class="fp-pct num" id="st-fp-pct">0%</span></div>
+        <ol class="fp-steps"><li data-k="idle"><b>1</b>空闲</li><li data-k="load"><b>2</b>满载</li><li data-k="cool"><b>3</b>冷却</li></ol>
+        <div class="fp-bar"><i id="st-fp-bar"></i></div>
+        <div class="fp-info"><span id="st-fp-txt"></span></div>
+      </div>
+      <div class="st-fp-msg" id="st-fp-msg" hidden></div>
+      <div class="st-btns">
+        <button class="sbtn primary" id="st-fp-go"><i class="ic" style="--i:url(icons/radar.svg)"></i><span>开始风扇探测</span></button>
+        <button class="sbtn" id="st-fp-auth" hidden>授权读取</button>
+        <button class="sbtn" id="st-fp-no" hidden>取消</button>
+      </div>
+      <div class="st-note">笔记本 / 迷你主机的风扇由 EC 芯片控制，LHM 读不到时用这里探测。探测约 2.5 分钟：空闲 30 秒 → CPU 满载 70 秒（风扇会变响）→ 冷却 50 秒，自动找出风扇转速在 EC 里的位置并保存为本机配置，以后启动直接读取。只读取 EC、不写入；需要 PawnIO 驱动和一次管理员授权（UAC）。</div>
+    </section>
+    </details>
+    <details class="st-fold" data-k="saver">
+      <summary><b>屏保模式</b><span class="val" id="st-sv-v">已关闭</span><i class="chev"></i></summary>
+    <section class="st-saver">
+      <div class="st-row sub"><span>启用屏保模式</span><label class="switch"><input type="checkbox" id="st-sv"><i></i></label></div>
+      <div class="st-row sub"><span>无操作多久后进入</span><span class="val num" id="st-svm-v">10 分钟</span></div>
+      <input type="range" id="st-svm" min="5" max="120" step="5">
+      <div class="st-hint"><span>5 分钟</span><span>120 分钟</span></div>
+      <button class="sbtn primary" id="st-svtest"><i class="ic" style="--i:url(icons/monitor.svg)"></i>进入屏保模式</button>
+      <div class="st-note">点上面按钮立即进入屏保；打开开关后，电脑在设定时间内没有鼠标、键盘操作时，自动全屏显示监视器，隐藏标题栏、全部按钮和鼠标；移动鼠标、点击或按任意键即退出，回到原来的窗口。</div>
+    </section>
+    </details>
+    <details class="st-fold" data-k="update" id="st-upd-fold">
+      <summary><b>在线升级</b><b class="upd-dot" id="st-upd-dot" hidden></b><span class="val" id="st-upd-v">--</span><i class="chev"></i></summary>
+    <section class="st-update">
+      <div class="st-row sub"><span>当前版本</span><span class="val num" id="st-upd-cur">--</span></div>
+      <div class="st-row sub"><span>最新版本</span><span class="val num" id="st-upd-new">--</span></div>
+      <div class="st-row sub"><span>检查更新</span><div class="seg" id="st-upd-mode"><button data-v="auto">自动下载</button><button data-v="notify">只提醒</button><button data-v="off">关闭</button></div></div>
+      <div class="st-upd-run" id="st-upd-run" hidden>
+        <div class="fp-head"><b id="st-upd-runt">正在下载</b><span class="fp-pct num" id="st-upd-pct">0%</span></div>
+        <div class="fp-bar"><i id="st-upd-bar"></i></div>
+      </div>
+      <div class="st-fp-msg" id="st-upd-msg" hidden></div>
+      <details class="st-upd-notes" id="st-upd-notes" hidden><summary>更新内容</summary><pre id="st-upd-notes-t"></pre></details>
+      <div class="st-btns">
+        <button class="sbtn primary" id="st-upd-go"><i class="ic" style="--i:url(icons/refresh.png)"></i><span>检查更新</span></button>
+        <button class="sbtn" id="st-upd-cancel" hidden>取消下载</button>
+        <button class="sbtn" id="st-upd-skip" hidden>跳过这个版本</button>
+        <button class="sbtn" id="st-upd-page">发布页面</button>
+      </div>
+      <div class="st-note">自动下载：启动 20 秒后和每 6 小时检查一次，有新版本就在后台下载并核对 SHA256，下载好后点“重启并升级”即可，不会自己重启。只提醒：只显示右上角的新版本提示。升级时旧版本改名为 .bak 留在原文件夹，程序文件名不变，桌面快捷方式照常可用；新版本启动失败会自动换回旧版本。设置、背景、风扇 EC 配置都保存在 %APPDATA%\ResourceMonitor，升级后原样保留。</div>
+    </section>
+    </details>
   </div>
   <div class="st-foot">
     <button class="sbtn" id="st-about"><i class="ic" style="--i:url(icons/info.svg)"></i>关于</button>
@@ -302,7 +302,7 @@
   <div class="ab-body">
     <div class="ab-hero">
       <div class="ab-logo ic" id="ab-logo"></div>
-      <div><div class="ab-name">电脑资源监视器</div><div class="ab-ver">PC Resource Monitor <b>Beta 6.8.3</b></div></div>
+      <div><div class="ab-name">电脑资源监视器</div><div class="ab-ver">PC Resource Monitor <b>Beta 6.8.4</b></div></div>
     </div>
     <div class="ab-grid">
       <label>开发者</label><span>Chang X</span>
