@@ -51,7 +51,7 @@ class FunctionButtonTests(unittest.TestCase):
 class VersionTests(unittest.TestCase):
     def test_version_is_673(self):
         cfg = (ROOT / "config.py").read_text(encoding="utf-8")
-        self.assertRegex(cfg, r"APP_VERSION = \"6\.(7\.[3-9]|8\.\d)\"")
+        self.assertRegex(cfg, r"APP_VERSION = \"6\.(7\.[3-9]|8\.\d|9\.\d)\"")
         self.assertRegex(HTML, r"Beta6\.7\.[3-9]")
 
 

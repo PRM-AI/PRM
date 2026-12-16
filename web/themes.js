@@ -21,6 +21,10 @@ window.THEMES = [
     tint: "#2c2526", base: "#060505", panel: "#191415", button: "#1b1616", border: "#4f4546", border_hi: "#fa3043",
     text: "#f9f6f6", muted: "#d0c8c9", dim: "#938b8b", track: "#3f3637", accent: "#ff2b3f", accent_lo: "#9e1b27",
     accent_hi: "#ffa0a9", warn: "#ffab4d", red: "#ff6a3d", ok: "#58d68d", off: "#444141", tooltip: "#2a2324", tooltip_border: "#ff2b3f" },
+  { key: "jelly", name: "粉色果冻", bg: null, logo: "icons/logo.png", icon: "#fff0f8",
+    tint: "#3a1830", base: "#170b18", panel: "#291329", button: "#351a32", border: "#75405f", border_hi: "#ed8fc2",
+    text: "#fff0f8", muted: "#e8bfd7", dim: "#b27f9e", track: "#4b2842", accent: "#ff91cc", accent_lo: "#d94f9d",
+    accent_hi: "#ffe0f1", warn: "#ffc36b", red: "#ff647e", ok: "#70e0ae", off: "#56394d", tooltip: "#32182e", tooltip_border: "#ed8fc2" },
 ];
 // 设置 → 仪表颜色预设（同 5.75）
 window.GAUGE_PRESETS = [["紫", "#a98bff"], ["蓝", "#6aa8ff"], ["青", "#3fd6e0"], ["绿", "#4fd68f"],

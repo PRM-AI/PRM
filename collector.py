@@ -18,6 +18,7 @@ from sensors.disk_temp_merge import merge_disk_temps, same_disk
 from process.lhm_manager import start_bundled_lhm, stop_bundled_lhm
 from process.tool_manager import start_tool, stop_tool
 from process.worker_pool import BackgroundWorkerPool
+from rust_core_bridge import RustCoreBridge
 
 
 def _loose_key(name):
@@ -67,6 +68,13 @@ class Collector:
         # 资源占用自测（仅在可见且需要时扫描 UI 子进程）
         self._proc = psutil.Process(os.getpid())
         self._proc.cpu_percent(None)
+        # 6.9.0：Rust Core sidecar 可选；不存在 / 启动失败 / 退出 / 数据过期时回退 psutil（6.9.1 增加自动重启）
+        self.rust_core = RustCoreBridge()
+        self.rust_core.start()
+        self._core_engine = "psutil"
+        self._rust_mismatch_logged = False
+        self._rust_zero_streak = 0
+        self._rust_disabled = False
         self._ui_procs = {}
         self._ui_scan_tick = -99
         # 6.7.9：进程占用前 10（每 2 秒扫描一次，按进程名合并）
@@ -293,6 +301,32 @@ class Collector:
             mem=[[n, r, round(r * 100.0 / total, 1), cnt] for n, _, r, cnt in mem])
         return self._top_last
 
+    def _rust_cpu_suspect(self, rust_snap):
+        """6.9.1：Windows 性能计数器损坏 / 被禁用时 sysinfo 的 CPU 读数一直是 0。
+        Rust 连续 5 秒所有核心都是 0 时用 psutil 复核 3 秒：psutil 明显有负载就停用 Rust（本次运行改用 psutil）。"""
+        if self._rust_disabled:
+            return True
+        if any(c > 0 for c in rust_snap.get("cpu_per_core") or []):
+            self._rust_zero_streak = 0
+            return False
+        self._rust_zero_streak += 1
+        if self._rust_zero_streak == 5:
+            psutil.cpu_percent(interval=None)          # 复核起点
+        elif self._rust_zero_streak == 8:
+            check = psutil.cpu_percent(interval=None)
+            if check >= 3.0:
+                self._rust_disabled = True
+                try:
+                    self.rust_core.stop()
+                except Exception:
+                    logging.exception("停止 Rust Core 失败")
+                self.rust_core.state = "CPU 读数异常（一直为 0），已改用 psutil"
+                logging.warning("Rust Core CPU 读数一直为 0，而 psutil 为 %.1f%%，改用 psutil", check)
+                psutil.cpu_percent(interval=None, percpu=True)
+                return True
+            self._rust_zero_streak = 0
+        return False
+
     def _safe_top(self):
         try:
             return self._top_procs()
@@ -310,8 +344,25 @@ class Collector:
             snap["t"] = time.time()
             return snap
 
-        per_core = psutil.cpu_percent(interval=None, percpu=True)
-        load = sum(per_core) / len(per_core) if per_core else 0.0
+        rust_snap = self.rust_core.snapshot()
+        # 6.9.1：核心数和 psutil 统计的逻辑处理器数不一致时（如超过 64 线程的处理器组）不用 Rust 数据，
+        # 否则核心详情会错位或缺数据
+        if rust_snap and len(rust_snap.get("cpu_per_core") or []) != self.logical:
+            if not self._rust_mismatch_logged:
+                logging.warning("Rust Core 核心数 %d 与系统逻辑处理器数 %s 不一致，改用 psutil",
+                                len(rust_snap.get("cpu_per_core") or []), self.logical)
+                self._rust_mismatch_logged = True
+            rust_snap = None
+        if rust_snap and self._rust_cpu_suspect(rust_snap):
+            rust_snap = None
+        if rust_snap:
+            per_core = rust_snap.get("cpu_per_core") or []
+            load = float(rust_snap.get("cpu_load", 0.0))
+            self._core_engine = "Rust Core"
+        else:
+            self._core_engine = "psutil"
+            per_core = psutil.cpu_percent(interval=None, percpu=True)
+            load = sum(per_core) / len(per_core) if per_core else 0.0
         snap = self.lhm.get_snapshot() if self.lhm else None
         connected = bool(snap and snap.get("connected"))
 
@@ -402,12 +453,21 @@ class Collector:
         if self._tick == 1 or self._tick % DISK_EVERY == 0:
             self._request_disk_scan()
 
-        mem = psutil.virtual_memory()
+        if rust_snap:
+            mem = type("RustMemorySnapshot", (), {
+                "percent": rust_snap.get("mem_percent", 0.0),
+                "used": rust_snap.get("mem_used", 0),
+                "available": rust_snap.get("mem_available", 0),
+                "total": rust_snap.get("mem_total", 0),
+            })()
+        else:
+            mem = psutil.virtual_memory()
         errors, self._errors = self._errors[:MAX_ERRORS], []
         result = dict(
             t=time.time(),
             paused=False,
             version=APP_VERSION,
+            core_engine=dict(active=self._core_engine, state=self.rust_core.state),   # 6.9.1：当前 CPU/内存数据来源
             subtitle=self._subtitle, computer_model=self._computer_model,
             os=f"{platform.system()} {platform.release()} ({platform.version()})",
             updated=(f"CPU/GPU/内存每秒刷新 · 硬盘每 {DISK_EVERY} 秒刷新 · 最近更新 "
@@ -446,6 +506,7 @@ class Collector:
             self._procs = {k: None for k in self.TOOLS}
         for step, label in (
             (self._workers.shutdown, "worker pool"),
+            (self.rust_core.stop, "Rust Core"),
             (lambda: self.lhm.stop(timeout=3.5), "LHM reader"),
             (self.pdh.close, "PDH"),
             (self.ec.stop, "EC helper"),

@@ -1,4 +1,4 @@
-"""PC Resource Monitor（电脑资源监视器）Beta 6.8.4 网页版
+"""PC Resource Monitor（电脑资源监视器）Beta 6.9.1 网页版
 
 界面：web/ 下的 HTML/CSS/JS，用 pywebview 在 Windows 上通过 WebView2（Edge 内核）显示，
       背景图片 / 视频由显卡解码和合成。
@@ -12,7 +12,7 @@ import json, logging, os, sys, threading, time
 try:
     from config import APP_TITLE
 except Exception:
-    APP_TITLE = "PC Resource Monitor Beta 6.8.4"
+    APP_TITLE = "PC Resource Monitor Beta 6.9.1"
 
 
 def base_dir():

@@ -1,4 +1,4 @@
-// 电脑资源监视器 Beta6.8.4 网页版 · 界面逻辑
+// 电脑资源监视器 Beta6.9.1 网页版 · 界面逻辑
 // 数据：每秒 GET /api/data（Python 后台采集，逻辑同 5.75）；设置：GET/POST /api/settings。
 (() => {
   "use strict";
@@ -587,8 +587,43 @@
     galaxy:      { layout: "classic", theme: "galaxy",   tags: null, state: ["星际航行中", "引擎过载"] },
     minimal:     { layout: "classic", theme: "classic",  tags: null, state: ["运行正常", "负载偏高"] },
     esports:     { layout: "classic", theme: "esports",  tags: ["01 CPU", "02 CORES", "03 GPU", "04 RAM", "05 SSD"], state: ["READY", "OVERHEAT"] },
+    jelly:       { layout: "classic", theme: "jelly", tags: ["JELLY · CPU", "JELLY · CORE", "JELLY · GPU", "JELLY · RAM", "JELLY · SSD"], state: ["软糖模式 · 正常", "软糖模式 · 告警"] },
+    hardware3d: { layout: "classic", theme: "deepblue", tags: null, state: ["HARDWARE ONLINE", "HARDWARE ALERT"] },
   };
   const SKIN_IDS = Object.keys(SKINS);
+  const scene = $("hardware-scene");
+  let sceneSelected = "cpu";
+  const HW_LABELS = { board: "主板 / 系统平台", cpu: "CPU 处理器", gpu: "GPU 显卡", memory: "内存", disk: "SSD / 磁盘", fan: "风扇系统" };
+  function hwData(key) {
+    const d = D || {}, c = d.cpu || {}, g = d.gpu || {}, m = d.mem || {}, disks = d.disks || [], fans = d.fans || {};
+    const fanVals = Object.values(fans).filter(v => typeof v === "number" && Number.isFinite(v) && v > 0);
+    if (key === "board") return { status: "系统信息已读取", rows: [["电脑型号", d.computer_model || "N/A"], ["系统", d.os || "N/A"], ["传感器链路", d.lhm_connected ? "LHM 已连接" : "基础采集可用"], ["数据时间", d.updated || "N/A"]] };
+    if (key === "cpu") return { status: "已连接", rows: [["使用率", c.load == null ? "N/A" : Math.round(c.load)+"%"], ["温度", c.temp == null ? "N/A" : c.temp+"°C"], ["频率", c.mhz == null ? "N/A" : Math.round(c.mhz)+" MHz"], ["型号", c.model || "N/A"]] };
+    if (key === "gpu") return { status: g.connected ? "已连接" : "未连接 / N/A", rows: [["使用率", g.load == null ? "N/A" : Math.round(g.load)+"%"], ["温度", g.temperature == null ? "N/A" : g.temperature+"°C"], ["显存", g.vram == null ? "N/A" : Math.round(g.vram)+"%"], ["型号", g.name || "N/A"]] };
+    if (key === "memory") return { status: m.percent == null ? "不可用" : "已连接", rows: [["使用率", m.percent == null ? "N/A" : Math.round(m.percent)+"%"], ["已用", m.used == null ? "N/A" : gb(m.used)], ["总量", m.total == null ? "N/A" : gb(m.total)]] };
+    if (key === "disk") { const d0 = disks[0] || {}; return { status: disks.length ? "已连接" : "未发现磁盘", rows: [["分区", d0.mount || "N/A"], ["使用率", d0.percent == null ? "N/A" : Math.round(d0.percent)+"%"], ["型号", d0.model || "N/A"], ["温度", d0.temp == null ? "N/A" : d0.temp+"°C"]] }; }
+    return { status: fanVals.length ? "已识别转速" : "未识别 / N/A", rows: [["CPU 风扇", fans.cpu == null ? "N/A" : fans.cpu+" RPM"], ["CPU 风扇 2", fans.cpu2 == null ? "N/A" : fans.cpu2+" RPM"], ["GPU 风扇", fans.gpu == null ? "N/A" : fans.gpu+" RPM"], ["水泵", fans.pump == null ? "N/A" : fans.pump+" RPM"]] };
+  }
+  function renderHardwareScene() {
+    if (!scene) return;
+    const active = S.ui_skin === "hardware3d";
+    scene.hidden = !active;
+    document.body.classList.toggle("hardware3d-active", active);
+    if (!active || !D) return;
+    const summaries = { board: D.computer_model || "SYSTEM", cpu: hwData("cpu").rows[0][1] + " / " + hwData("cpu").rows[1][1], gpu: hwData("gpu").rows[0][1], memory: hwData("memory").rows[0][1], disk: hwData("disk").rows[1][1], fan: hwData("fan").rows[0][1] };
+    Object.entries(summaries).forEach(([k,v]) => { const el = scene.querySelector(`[data-hw-value="${k}"]`); if (el) el.textContent = v; });
+    const data = hwData(sceneSelected);
+    $("hs-title").textContent = HW_LABELS[sceneSelected]; $("hs-status").textContent = data.status;
+    $("hs-metrics").innerHTML = data.rows.map(([k,v]) => `<div><small>${k}</small><b>${String(v).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch]))}</b></div>`).join("");
+    scene.querySelectorAll("[data-hw]").forEach(el => el.classList.toggle("selected", el.dataset.hw === sceneSelected));
+  }
+  if (scene) {
+    scene.querySelectorAll("[data-hw]").forEach(el => {
+      el.addEventListener("mouseenter", () => { if (S.ui_skin === "hardware3d") { sceneSelected = el.dataset.hw; renderHardwareScene(); } });
+      el.addEventListener("click", () => { sceneSelected = el.dataset.hw; renderHardwareScene(); });
+    });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && S.ui_skin === "hardware3d") { sceneSelected = "cpu"; renderHardwareScene(); } });
+  }
   function applySkin(changed) {
     const skin = SKIN_IDS.includes(S.ui_skin) ? S.ui_skin : "liquid", cfg = SKINS[skin];
     S.ui_skin = skin;
@@ -600,7 +635,7 @@
     PANE_KEYS.forEach((k, i) => { if (cfg.tags) panes[k].dataset.tag = cfg.tags[i]; else delete panes[k].dataset.tag; });
     if (changed && cfg.theme && !S.custom_bg && S.theme !== cfg.theme) { S.theme = cfg.theme; save({ theme: S.theme }); applyTheme(); }
     else applyGaugeOverride();
-    applyZ(); hudTick();
+    applyZ(); hudTick(); renderHardwareScene();
   }
   const skinPicker = $("st-skin");
   if (skinPicker) skinPicker.addEventListener("change", () => {
@@ -1620,6 +1655,7 @@
 
     if (!d || !d.cpu) return;
     D = d;
+    renderHardwareScene();
     document.body.classList.toggle("blink");          // 告警（≥80）每秒闪烁一次
     const c = d.cpu;
     $("subtitle").textContent = d.subtitle || "";
@@ -2368,6 +2404,12 @@
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const d = await response.json();
         if (!document.hidden) window.rm.update(d);
+        // 6.9.1：关于 页显示 CPU / 内存数据来自 Rust Core 还是 psutil
+        const ce = d.core_engine, abEng = document.getElementById("ab-engine");
+        if (ce && abEng) {
+          const t = ce.active === "Rust Core" ? "Rust Core（CPU / 内存）" : `psutil（Rust Core：${ce.state || "未启用"}）`;
+          if (abEng.textContent !== t) abEng.textContent = t;
+        }
       } catch (e) {
         if (e.name !== "AbortError") console.debug("数据轮询暂时失败", e);
       } finally {

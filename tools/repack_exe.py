@@ -1,9 +1,10 @@
-# 不装 PyInstaller 也能生成 Windows exe：沿用上一版发布的 exe 里的 PyInstaller 启动器、Python 3.13 运行库
+# 在 Linux / 任意系统生成 Windows exe：沿用旧版网页版 exe（Python 3.13 + PyInstaller onefile）的启动器、Python 运行库
 # 和 pywebview / pythonnet / WebView2 组件，替换为本目录的程序模块、web 文件夹和 LHM / CPU-Z / GPU-Z。
-# 必须用 Python 3.13 运行。用法：python3.13 tools/repack_exe.py --exe 旧版网页版.exe --app 源码目录 --out 新.exe
+# 6.9.1：同时放入 Rust Core sidecar（rust_core\prm-rust-core.exe，可用 cargo --target x86_64-pc-windows-gnu 交叉编译）。
+# 必须用 Python 3.13 运行。用法：python3.13 tools/repack_exe.py --exe 旧版网页版.exe --app 源码目录 --out 新.exe [--rust prm-rust-core.exe]
 # 在 Windows 上更推荐直接运行 build_windows.bat（标准 PyInstaller 构建）。
 import argparse, marshal, os, struct, sys, zlib, importlib.util
-ap=argparse.ArgumentParser(); ap.add_argument("--exe"); ap.add_argument("--app"); ap.add_argument("--out"); a=ap.parse_args()
+ap=argparse.ArgumentParser(); ap.add_argument("--exe"); ap.add_argument("--app"); ap.add_argument("--out"); ap.add_argument("--rust"); a=ap.parse_args()
 assert sys.version_info[:2]==(3,13)
 data=open(a.exe,"rb").read()
 MAGIC=b"MEI\x0c\x0b\x0a\x0b\x0e";COOKIE="!8sIIII64s";CL=struct.calcsize(COOKIE)
@@ -53,9 +54,17 @@ for name,typ,cflag,ulen,blob in entries:
         raw=rebuild_pyz(zlib.decompress(blob) if cflag else blob);blob=zlib.compress(raw,9) if cflag else raw;ulen=len(raw)
     elif typ=="x" and (name in datas or name.startswith("web\\") or name.startswith("ec_profiles\\")):
         continue
+    elif name=="rust_core\\prm-rust-core.exe":
+        continue
     new.append((name,typ,cflag,ulen,blob))
 for name,path in sorted(datas.items()):
     raw=open(path,"rb").read();new.append((name,"x",1,len(raw),zlib.compress(raw,9)))
+rust=a.rust or os.path.join(a.app,"rust_core","prm-rust-core.exe")
+if os.path.isfile(rust):          # 6.9.1：Rust Core sidecar（解压到 _MEIPASS\rust_core\）
+    raw=open(rust,"rb").read();new.append(("rust_core\\prm-rust-core.exe","b",1,len(raw),zlib.compress(raw,9)))
+    print("Rust Core:",rust,len(raw)//1024,"KB")
+else:
+    print("警告：没有 Rust Core sidecar，exe 将只用 psutil：",rust)
 print("数据文件",len(datas))
 pkg=bytearray();tocs=[]
 for name,typ,cflag,ulen,blob in new:

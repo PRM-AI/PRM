@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PC Resource Monitor Beta 6.8.4</title>
+<title>PC Resource Monitor Beta 6.9.1</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -33,7 +33,7 @@
   <header>
     <div class="logo ic" id="logo" data-tip="logo"></div>
     <div class="titles" data-tip="title">
-      <h1>电脑资源监视器 <span class="ver">Beta6.8.4</span></h1>
+      <h1>电脑资源监视器 <span class="ver">Beta6.9.1</span></h1>
       <div class="sub" id="subtitle">正在读取电脑型号…</div>
     </div>
     <div class="hud" id="hud">
@@ -124,6 +124,31 @@
       <div class="disks" id="disks"><div class="empty">正在读取磁盘…</div></div>
     </section>
 
+    <!-- Beta 6.9.0：可选 3D 硬件交互场景；不替换原监控窗格，仅在该皮肤下显示 -->
+    <section id="hardware-scene" aria-label="3D 硬件交互场景" hidden>
+      <div class="hs-top"><span>PRM / HARDWARE TOPOLOGY</span><span class="hs-live"><i></i> LIVE SENSOR LINK</span></div>
+      <div class="hs-stage">
+        <div class="hs-board" aria-label="主板与硬件组件">
+          <div class="hs-board-grid"></div>
+          <button class="hs-part hs-board-part" data-hw="board"><i class="hs-board-icon">▦</i><b>BOARD</b><small data-hw-value="board">SYSTEM</small></button>
+          <button class="hs-part hs-cpu" data-hw="cpu"><i class="hs-chip"></i><b>CPU</b><small data-hw-value="cpu">--</small></button>
+          <button class="hs-part hs-gpu" data-hw="gpu"><i class="hs-gpu-shape"></i><b>GPU</b><small data-hw-value="gpu">N/A</small></button>
+          <button class="hs-part hs-ram" data-hw="memory"><i class="hs-ram-stick"></i><b>RAM</b><small data-hw-value="memory">--</small></button>
+          <button class="hs-part hs-ssd" data-hw="disk"><i class="hs-ssd-shape"></i><b>SSD</b><small data-hw-value="disk">--</small></button>
+          <button class="hs-part hs-fan" data-hw="fan"><i class="hs-fan-shape">✳</i><b>FAN</b><small data-hw-value="fan">N/A</small></button>
+          <div class="hs-trace t1"></div><div class="hs-trace t2"></div><div class="hs-trace t3"></div>
+          <div class="hs-board-label">MAINBOARD / SYSTEM BUS</div>
+        </div>
+        <aside class="hs-detail" id="hs-detail" aria-live="polite">
+          <div class="hs-detail-kicker">COMPONENT INSPECTOR</div><div class="hs-detail-title" id="hs-title">选择一个硬件</div>
+          <div class="hs-detail-status"><i></i><span id="hs-status">等待选择 / HOVER TO INSPECT</span></div>
+          <div class="hs-metrics" id="hs-metrics"><div><small>实时数据</small><b>将鼠标悬停或点击硬件</b></div></div>
+          <p class="hs-note">数据来自 PRM 传感器采集接口。无法读取的项目显示 N/A，不使用模拟值。</p>
+        </aside>
+      </div>
+      <div class="hs-foot"><span>HOVER：硬件浮起 / 高亮</span><span>CLICK：固定参数面板</span><span>ESC：取消选择</span></div>
+    </section>
+
     <!-- 拖动分隔条 -->
     <div class="sash v" data-k="h1"></div>
     <div class="sash v" data-k="h2"></div>
@@ -173,6 +198,8 @@
         <option value="galaxy">09 · 银河星际</option>
         <option value="minimal">10 · 极简商务</option>
         <option value="esports">11 · 动感红黑</option>
+        <option value="jelly">12 · 粉色果冻</option>
+        <option value="hardware3d">13 · 3D 硬件交互</option>
       </select>
       <div class="st-note">切换皮肤会同时换上该皮肤配套的背景（已导入自定义背景时保留自定义背景）。液态玻璃皮肤下可拖动卡片标题移动卡片、拖动边缘或四角调整大小，靠近窗口边缘或其他卡片时自动吸附；双击卡片标题铺满所在空白区域；“重置布局”恢复默认排列。</div>
     </section>
@@ -302,12 +329,13 @@
   <div class="ab-body">
     <div class="ab-hero">
       <div class="ab-logo ic" id="ab-logo"></div>
-      <div><div class="ab-name">电脑资源监视器</div><div class="ab-ver">PC Resource Monitor <b>Beta 6.8.4</b></div></div>
+      <div><div class="ab-name">电脑资源监视器</div><div class="ab-ver">PC Resource Monitor <b>Beta 6.9.1</b></div></div>
     </div>
     <div class="ab-grid">
       <label>开发者</label><span>Chang X</span>
       <label>开发工具</label><span>Claude + Codex</span>
-      <label>开发技术</label><span>WebView2 + Python</span>
+      <label>开发技术</label><span>WebView2 + Rust + Python</span>
+      <label>数据引擎</label><span id="ab-engine">读取中…</span>
       <label>E-mail</label><span><a href="mailto:zx9728@163.com">zx9728@163.com</a></span>
     </div>
     <div class="ab-sec">第三方组件及官方条款</div>

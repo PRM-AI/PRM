@@ -1,9 +1,9 @@
-# 电脑资源监视器 PC Resource Monitor Beta 6.8.4
+# 电脑资源监视器 PC Resource Monitor Beta 6.9.1
 
-WebView2 + Python 网页版资源监视器，内置 11 款 UI 皮肤。版本变更见 `更新记录.md`。
+WebView2 + Rust + Python 资源监视器，内置 13 款 UI 皮肤（含粉色果冻与 3D 硬件交互）。CPU / 内存快照由 Rust Core sidecar 采集（不可用时自动回退 psutil）。版本变更见 `更新记录.md`。
 
 ## 直接运行
-双击 `PC_Resource_Monitor_Beta6.8.4.exe`（需要 Microsoft Edge WebView2 Runtime，Windows 10/11 一般已自带）。
+双击 `PC_Resource_Monitor_Beta6.9.1.exe`（需要 Microsoft Edge WebView2 Runtime，Windows 10/11 一般已自带）。
 WebView2 窗口打不开时，双击 `浏览器模式运行.bat`，改用 Edge 应用窗口显示。
 
 ## 运行源码
@@ -14,8 +14,8 @@ py main.py
 ```
 
 ## 构建 EXE
-- Windows：双击 `build_windows.bat`（标准 PyInstaller 构建），输出 `dist\PC_Resource_Monitor_Beta6.8.4.exe`。
-- 其他方式：`tools/repack_exe.py`（以上一版发布的 exe 为底，换上本目录的程序模块和 web 文件夹重新封装，需 Python 3.13）。
+- Windows：双击 `build_windows.bat`（标准 PyInstaller 构建），输出 `dist\PC_Resource_Monitor_Beta6.9.1.exe`。
+- 其他系统：先 `cargo build --release --target x86_64-pc-windows-gnu`（需 mingw-w64）交叉编译 Rust Core，再用 `tools/repack_exe.py --exe 旧版网页版.exe --app . --rust prm-rust-core.exe --out 新.exe`（以旧版 exe 的 Python 3.13 运行库为底重新封装，需 Python 3.13）。
 
 ## 笔记本 / 迷你主机的风扇转速（6.8.0）
 LHM 读不到风扇时，打开 设置 → 风扇探测（EC），或液态玻璃皮肤风扇卡片上的“风扇探测”，约 2.5 分钟自动找出本机风扇在 EC 里的位置。需要 PawnIO 驱动（以管理员身份运行一次附带的 LibreHardwareMonitor，按提示安装）和一次 UAC 授权。只读取 EC，不写入。
@@ -49,3 +49,12 @@ LHM 读不到风扇时，打开 设置 → 风扇探测（EC），或液态玻�
 | `tests/` | 自动化测试 |
 | `LibreHardwareMonitor.zip`、`CPU-Z.zip`、`GPU-Z.exe` | 随包第三方组件（点击“启用”按钮时才调用） |
 | `MPL-2.0.txt`、`THIRD-PARTY-NOTICES.txt` | 第三方许可 |
+| `rust_core/`、`rust_core_bridge.py` | 6.9.0：Rust Core sidecar（CPU 每核心 / 内存快照）及 Python 桥接 |
+
+
+## Rust Core（6.9.0 / 6.9.1）
+- Rust sidecar：`rust_core/`（sysinfo 0.30，`Cargo.lock` 固定依赖）；Python 桥接：`rust_core_bridge.py`。
+- sidecar 每秒输出一行 JSON（协议号 `protocol: 1`），提供每核心 CPU 和内存快照；不存在 / 退出 / 数据过期时自动回退 psutil，意外退出会自动重启（最多 3 次）。
+- 主程序退出时 sidecar 跟着退出（stdin 管道关闭即退出），不残留进程。
+- 设置 → 关于 →“数据引擎”显示当前数据来源和 Rust Core 状态。
+- Windows 构建前须安装 Rust stable（MSVC 工具链需 VS Build Tools 的 C++ 组件）；`build_windows.bat` 先 `cargo test` / `cargo build --locked --release`，再打包 exe。
