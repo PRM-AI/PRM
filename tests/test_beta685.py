@@ -10,7 +10,8 @@ class Beta685Tests(unittest.TestCase):
   self.assertIn('jelly:', APP); self.assertIn('hardware3d:', APP)
   self.assertIn('value="jelly"', HTML); self.assertIn('value="hardware3d"', HTML)
  def test_hardware_parts_and_live_data(self):
-  for k in ("board","cpu","gpu","memory","disk","fan"): self.assertIn(f'data-hw="{k}"', HTML)
+  # 6.8.8：硬件改为实时 3D 场景，部件清单在 app.js 的 HW_ORDER 与 hw3d 源码里
+  for k in ("board","cpu","gpu","memory","disk","fan"): self.assertIn(f'"{k}"', APP[APP.index("const HW_ORDER"):])
   self.assertIn('function hwData(key)', APP); self.assertIn('N/A', APP)
  def test_liquid_skin_rules_not_rewritten(self):
   self.assertIn('body[data-ui-skin="liquid"] .pane', CSS)

@@ -1,4 +1,4 @@
-// 电脑资源监视器 Beta6.9.1 网页版 · 界面逻辑
+// 电脑资源监视器 Beta6.9.2 网页版 · 界面逻辑
 // 数据：每秒 GET /api/data（Python 后台采集，逻辑同 5.75）；设置：GET/POST /api/settings。
 (() => {
   "use strict";
@@ -576,6 +576,11 @@
   // 皮肤：layout = classic（分隔条排版）/ hud（未来世界中心排版）/ free（液态玻璃自由排版）
   // theme = 切换到该皮肤时同时换上的背景主题；tags = 窗格右上角的装饰标签；state = 状态指示文字（正常 / 告警）
   const SKINS = {
+    // Beta 6.8.8：四款开源 UI 风格皮肤（Glimmer UI / Liquid Glass UI / Plasma UI / SoftUI，均为 MIT 授权，按其视觉语言用纯 CSS 重写，未引入其库与 WebGL）
+    glimmer:     { layout: "classic", theme: "classic", tags: null, state: ["极光流动 · 正常", "极光流动 · 告警"] },
+    liquidg:     { layout: "classic", theme: "classic", tags: null, state: ["Glass · Online", "Glass · High Load"] },
+    plasma:      { layout: "free",    theme: "classic", tags: null, state: ["PLASMA · STABLE", "PLASMA · SURGE"] },
+    softui:      { layout: "classic", theme: "classic", tags: null, state: ["运行正常", "负载偏高"] },
     cyberpunk:   { layout: "classic", theme: "classic",  tags: ["NODE-01 // CPU", "NODE-02 // CORES", "NODE-03 // GPU", "NODE-04 // RAM", "NODE-05 // STORAGE"], state: ["SYS://ONLINE", "SYS://OVERLOAD"] },
     liquid:      { layout: "free",    theme: null,       tags: null, state: ["运行正常", "负载偏高"] },
     future:      { layout: "hud",     theme: "deepblue", tags: ["CPU · 01", "CORE MATRIX", "GPU · 02", "MEMORY · 03", "STORAGE · 04"], state: ["SYSTEM ONLINE", "WARNING"] },
@@ -591,38 +596,161 @@
     hardware3d: { layout: "classic", theme: "deepblue", tags: null, state: ["HARDWARE ONLINE", "HARDWARE ALERT"] },
   };
   const SKIN_IDS = Object.keys(SKINS);
+  // ------------------------------------------------------------------ 硬件交互（Beta 6.9.2 重做）
+  // Beta 6.9.2：实时 3D 硬件展示台（hw3d.bundle.js，three.js WebGPU，自动回退 WebGL2；帧率跟随显示器，可设上限）。悬停：部件浮起 + 描边高光；单击：镜头飞近、其他部件淡出，
+  // 右侧弹出玻璃信息卡（硬件 / 性能 / LHM）。四个模版 = 四套灯光与材质场景。按需渲染：静止时降帧或停止，切走皮肤 / 窗口隐藏时完全停止。
   const scene = $("hardware-scene");
-  let sceneSelected = "cpu";
-  const HW_LABELS = { board: "主板 / 系统平台", cpu: "CPU 处理器", gpu: "GPU 显卡", memory: "内存", disk: "SSD / 磁盘", fan: "风扇系统" };
+  const HW_LABELS = { board: "主板", cpu: "CPU 处理器", gpu: "GPU 显卡", memory: "内存", disk: "SSD / 磁盘", fan: "风扇", cooling: "水冷散热", psu: "电源", case: "机箱" };
+  const HW_EN = { board: "MOTHERBOARD", cpu: "PROCESSOR", gpu: "GRAPHICS", memory: "MEMORY", disk: "STORAGE", fan: "FANS", cooling: "LIQUID COOLING", psu: "POWER SUPPLY", case: "CHASSIS" };
+  const esc = (v) => String(v).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[ch]));
+  const nv = (v, f) => (v == null || (typeof v === "number" && !Number.isFinite(v)) ? "N/A" : f(v));
   function hwData(key) {
-    const d = D || {}, c = d.cpu || {}, g = d.gpu || {}, m = d.mem || {}, disks = d.disks || [], fans = d.fans || {};
-    const fanVals = Object.values(fans).filter(v => typeof v === "number" && Number.isFinite(v) && v > 0);
-    if (key === "board") return { status: "系统信息已读取", rows: [["电脑型号", d.computer_model || "N/A"], ["系统", d.os || "N/A"], ["传感器链路", d.lhm_connected ? "LHM 已连接" : "基础采集可用"], ["数据时间", d.updated || "N/A"]] };
-    if (key === "cpu") return { status: "已连接", rows: [["使用率", c.load == null ? "N/A" : Math.round(c.load)+"%"], ["温度", c.temp == null ? "N/A" : c.temp+"°C"], ["频率", c.mhz == null ? "N/A" : Math.round(c.mhz)+" MHz"], ["型号", c.model || "N/A"]] };
-    if (key === "gpu") return { status: g.connected ? "已连接" : "未连接 / N/A", rows: [["使用率", g.load == null ? "N/A" : Math.round(g.load)+"%"], ["温度", g.temperature == null ? "N/A" : g.temperature+"°C"], ["显存", g.vram == null ? "N/A" : Math.round(g.vram)+"%"], ["型号", g.name || "N/A"]] };
-    if (key === "memory") return { status: m.percent == null ? "不可用" : "已连接", rows: [["使用率", m.percent == null ? "N/A" : Math.round(m.percent)+"%"], ["已用", m.used == null ? "N/A" : gb(m.used)], ["总量", m.total == null ? "N/A" : gb(m.total)]] };
-    if (key === "disk") { const d0 = disks[0] || {}; return { status: disks.length ? "已连接" : "未发现磁盘", rows: [["分区", d0.mount || "N/A"], ["使用率", d0.percent == null ? "N/A" : Math.round(d0.percent)+"%"], ["型号", d0.model || "N/A"], ["温度", d0.temp == null ? "N/A" : d0.temp+"°C"]] }; }
-    return { status: fanVals.length ? "已识别转速" : "未识别 / N/A", rows: [["CPU 风扇", fans.cpu == null ? "N/A" : fans.cpu+" RPM"], ["CPU 风扇 2", fans.cpu2 == null ? "N/A" : fans.cpu2+" RPM"], ["GPU 风扇", fans.gpu == null ? "N/A" : fans.gpu+" RPM"], ["水泵", fans.pump == null ? "N/A" : fans.pump+" RPM"]] };
+    const d = D || {}, c = d.cpu || {}, g = d.gpu || {}, m = d.mem || {}, disks = d.disks || [], fans = d.fans || {}, tools = d.tools || {};
+    const fanVals = ["cpu", "cpu2", "gpu", "pump"].map((k) => fans[k]).filter((v) => typeof v === "number" && v > 0);
+    const lhm = d.lhm_connected ? "已连接" : (tools.LHM === "on" ? "已启动，等待数据" : "未连接（功能 → 启用 LHM）");
+    const src = fans.src || {};
+    const R = (name, rows) => ({ name, rows });
+    if (key === "cpu") return { model: c.model || "N/A", status: c.load == null ? "N/A" : (c.load >= 80 ? "高负载" : "运行正常"), groups: [
+      R("硬件", [["核心 / 线程", c.physical ? `${c.physical} 核 / ${c.logical} 线程` : "N/A"], ["频率", nv(c.mhz, (v) => Math.round(v) + " MHz")]]),
+      R("性能", [["使用率", nv(c.load, (v) => Math.round(v) + "%")], ["温度", nv(c.temp, (v) => v + "°C")], ["核心电压", nv(c.volt, (v) => v.toFixed(3) + " V")], ["封装功耗", nv(c.power, (v) => v.toFixed(1) + " W")]]),
+      R("LHM", [["连接", lhm], ["温度来源", c.temp_src || "N/A"], ["电压来源", c.mv_status || "N/A"], ["功耗来源", c.power_src || "N/A"]])] };
+    if (key === "gpu") return { model: g.name || "N/A", status: g.connected ? (g.load >= 80 ? "高负载" : "运行正常") : "LHM 未连接", groups: [
+      R("性能", [["使用率", nv(g.load, (v) => Math.round(v) + "%")], ["温度", nv(g.temperature, (v) => v + "°C")], ["显存占用", nv(g.vram, (v) => Math.round(v) + "%")], ["核心频率", nv(g.frequency, (v) => Math.round(v) + " MHz")], ["核心电压", nv(g.voltage, (v) => (v / 1000).toFixed(3) + " V")], ["风扇", nv(g.fan, (v) => v + " RPM")]]),
+      R("LHM", [["连接", lhm], ["数据来源", g.connected ? "LHM GPU 传感器" : "N/A"]])] };
+    if (key === "memory") return { model: m.model || "N/A", status: m.percent == null ? "N/A" : (m.percent >= 80 ? "占用偏高" : "运行正常"), groups: [
+      R("硬件", [["模组", m.modules || "N/A"], ["总量", nv(m.total, gb)]]),
+      R("性能", [["使用率", nv(m.percent, (v) => Math.round(v) + "%")], ["已用", nv(m.used, gb)], ["可用", nv(m.available, gb)]]),
+      R("LHM", [["连接", lhm], ["数据来源", "Windows 内存计数器"]])] };
+    if (key === "disk") { const rows = disks.slice(0, 4).map((x) => [x.mount || "磁盘", `${nv(x.percent, (v) => Math.round(v) + "%")} · ${nv(x.temp, (v) => v + "°C")}`]);
+      return { model: (disks[0] || {}).model || "N/A", status: disks.length ? `${disks.length} 个分区` : "未发现磁盘", groups: [
+        R("性能", rows.length ? rows : [["分区", "N/A"]]),
+        R("硬件", disks.slice(0, 2).map((x) => [x.mount || "型号", x.model || "N/A"])),
+        R("LHM", [["连接", lhm], ["温度来源", (disks.find((x) => x.temp_src) || {}).temp_src || "N/A"]])] }; }
+    if (key === "fan") return { model: fans.cpu_name || "风扇 / 水泵", status: fanVals.length ? `${fanVals.length} 路已识别` : "未识别 / N/A", groups: [
+      R("性能", [["CPU 风扇", nv(fans.cpu, (v) => v + " RPM")], ["CPU 风扇 2", nv(fans.cpu2, (v) => v + " RPM")], ["GPU 风扇", nv(fans.gpu, (v) => v + " RPM")], ["水泵", nv(fans.pump, (v) => v + " RPM")]]),
+      R("LHM", [["连接", lhm], ["数据来源", Object.keys(src).length ? Object.entries(src).map(([k, v]) => `${k}:${v}`).join(" · ") : "N/A"]])] };
+    if (key === "cooling") return { model: fans.pump_name || "水冷散热系统", status: fans.pump != null ? "水泵转速已读取" : "冷却传感器数据有限", groups: [
+      R("性能", [["水泵转速", nv(fans.pump, (v) => v + " RPM")], ["CPU 温度", nv(c.temp, (v) => v + "°C")], ["CPU 风扇", nv(fans.cpu, (v) => v + " RPM")], ["冷却液温度", "N/A（无独立传感器数据）"]]),
+      R("LHM", [["连接", lhm]])] };
+    if (key === "psu") return { model: "N/A（未发现可用遥测）", status: "电源遥测取决于电源型号", groups: [
+      R("性能", [["输出功率", "N/A"], ["电压", "N/A"], ["风扇转速", "N/A"], ["CPU 封装功耗", nv(c.power, (v) => v.toFixed(1) + " W")]]),
+      R("LHM", [["连接", lhm], ["说明", "普通电源无数字接口，LHM 读不到"]])] };
+    if (key === "case") return { model: d.computer_model || "N/A", status: "机箱结构", groups: [
+      R("硬件", [["系统型号", d.computer_model || "N/A"], ["操作系统", d.os || "N/A"]]),
+      R("性能", [["机箱温度", "N/A（无独立传感器）"], ["已识别风扇", fanVals.length ? fanVals.length + " 路" : "N/A"]]),
+      R("LHM", [["连接", lhm]])] };
+    return { model: d.computer_model || "N/A", status: "系统信息已读取", groups: [   // board
+      R("硬件", [["电脑型号", d.computer_model || "N/A"], ["处理器", c.model || "N/A"], ["系统", d.os || "N/A"]]),
+      R("性能", [["CPU", nv(c.load, (v) => Math.round(v) + "%")], ["内存", nv(m.percent, (v) => Math.round(v) + "%")], ["GPU", nv(g.load, (v) => Math.round(v) + "%")]]),
+      R("LHM", [["连接", lhm], ["传感器链路", d.lhm_connected ? "LHM HTTP" : "基础采集（psutil / 性能计数器）"], ["数据时间", (d.updated || "N/A").replace(/^.*最近更新\s*/, "")]])] };
+  }
+  const HW_THEMES = [["huanlan", "幻蓝", "#3fa9ff"], ["jianbai", "简白", "#c9d3e6"], ["rouhe", "柔和", "#4fc3ff"], ["tongyong", "通用", "#ff9b54"]];
+  const HW_QUALITY = [["ultra", "超清"], ["balance", "均衡"], ["eco", "节能"]];
+  const HW_ORDER = ["cpu", "gpu", "memory", "board", "disk", "cooling", "fan", "psu", "case"];
+  const hs = { eng: null, loading: false, hover: null, open: null, tagK: null };
+  const hsTheme = () => (HW_THEMES.some((t) => t[0] === S.hw_tpl) ? S.hw_tpl : "huanlan");
+  const hsQuality = () => (HW_QUALITY.some((q) => q[0] === S.hw_quality) ? S.hw_quality : "balance");
+  // 3D 引擎（three.js 打包文件，约 0.8 MB）只在第一次切到“硬件交互”时才加载，其他皮肤完全不占资源
+  function hsEnsure() {
+    if (hs.eng || hs.loading) return;
+    const boot = () => {
+      hs.loading = false; if (!window.HW3D) { $("hs3d").innerHTML = '<div class="hs3d-nogl">3D 引擎加载失败</div>'; return; }
+      $("hs3d").innerHTML = "";
+      const forceGL = S.hw_backend === "webgl" || hs.glFallback;
+      hs.eng = window.HW3D.create($("hs3d"), { theme: hsTheme(), quality: hsQuality(), maxFps: +S.hw_fps || 0, forceWebGL: forceGL,
+        onHover: hsSetHover, onPick: (k) => (k ? hsOpen(k) : hsClose(true)), onFrame: hsTagPos, onReady: () => hsHud(),
+        onLost: () => { if (forceGL) return; hs.glFallback = true; hsReboot(); } });   // WebGPU 设备丢失：自动改用 WebGL2 重新建场景
+      scene.classList.toggle("nogl", !hs.eng.ok);
+      window.__hw3d = hs.eng;   // 便于在开发者工具里调试 / 截图
+      if (D) hs.eng.setData(D);
+      hs.eng.setActive(S.ui_skin === "hardware3d");
+      scene.classList.add("ready");
+    };
+    if (window.HW3D) return boot();
+    hs.loading = true; const s = document.createElement("script"); s.src = "hw3d.bundle.js"; s.onload = boot; s.onerror = () => { hs.loading = false; delete window.HW3D; boot(); }; document.head.appendChild(s);
+  }
+  function hsReboot() {
+    if (hs.eng) { try { hs.eng.dispose(); } catch (e) {} hs.eng = null; }
+    $("hs3d").innerHTML = '<div class="hs3d-load"><i></i>正在切换渲染后端…</div>'; hsEnsure();
+  }
+  function hsSetHover(k) {
+    hs.hover = k; hs.tagK = k || hs.open;
+    $("hs-dock").querySelectorAll("button[data-hw]").forEach((b) => b.classList.toggle("hot", b.dataset.hw === k));
+    const tag = $("hs-tag");
+    if (hs.tagK) { tag.innerHTML = `<b>${esc(HW_LABELS[hs.tagK])}</b><small>${esc(HW_EN[hs.tagK])}</small>`; tag.hidden = false; hsTagPos(); } else tag.hidden = true;
+  }
+  function hsTagPos() {   // 每帧由 3D 引擎回调：把标签钉在部件上方
+    if (!hs.tagK || !hs.eng) return; const p = hs.eng.project(hs.tagK); if (!p) return;
+    const tag = $("hs-tag"); tag.style.left = (p.x * 100).toFixed(2) + "%"; tag.style.top = (Math.max(0.06, p.top) * 100).toFixed(2) + "%";
+  }
+  function hsFill() {
+    const k = hs.open; if (!k) return;
+    const info = hwData(k);
+    $("hs-card-kicker").textContent = `${HW_EN[k] || "COMPONENT"} · ${info.status}`;
+    $("hs-card-title").textContent = HW_LABELS[k] || "硬件";
+    $("hs-card-model").textContent = info.model;
+    $("hs-card-body").innerHTML = info.groups.filter((g) => g.rows.length).map((g) =>
+      `<section><h4>${esc(g.name)}</h4>${g.rows.map(([a, v]) => `<div><small>${esc(a)}</small><b>${esc(v)}</b></div>`).join("")}</section>`).join("");
+  }
+  function hsOpen(k) {
+    hs.open = k; hsFill(); hsSetHover(hs.hover);
+    const card = $("hs-card"); card.hidden = false; card.classList.remove("in"); void card.offsetWidth; card.classList.add("in");
+    scene.classList.add("focus");
+    $("hs-dock").querySelectorAll("button[data-hw]").forEach((b) => b.classList.toggle("sel", b.dataset.hw === k));
+  }
+  function hsClose(fromEngine) {
+    if (!hs.open && fromEngine !== true) return;
+    hs.open = null; const card = $("hs-card"); if (card) card.hidden = true;
+    if (scene) { scene.classList.remove("focus"); $("hs-dock").querySelectorAll("button.sel").forEach((b) => b.classList.remove("sel")); }
+    hsSetHover(hs.hover);
+    if (fromEngine !== true && hs.eng && hs.eng.selected) hs.eng.back();
+  }
+  function hsHud() {
+    const d = D || {}, c = d.cpu || {}, g = d.gpu || {}, m = d.mem || {};
+    const put = (id, v) => { const el = $(id); if (el && el.textContent !== v) el.textContent = v; };
+    put("hs-h-cpu", nv(c.load, (v) => Math.round(v) + "%")); put("hs-h-cput", nv(c.temp, (v) => v + "°"));
+    put("hs-h-gpu", nv(g.load, (v) => Math.round(v) + "%")); put("hs-h-gput", nv(g.temperature, (v) => v + "°"));
+    put("hs-h-mem", nv(m.percent, (v) => Math.round(v) + "%"));
+    put("hs-link", d.lhm_connected ? "LHM LIVE" : "BASIC SENSOR");
+    if (hs.eng && hs.eng.backend) put("hs-h-gfx", `${hs.eng.backend} · ${hs.eng.fps ? hs.eng.fps + " FPS" : "待机"}${hs.eng.dynScale < 0.999 ? " · " + Math.round(hs.eng.dynScale * 100) + "%" : ""}`);
+  }
+  function hsSync() {
+    $("hs-tpls").querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tpl === hsTheme() ? "true" : "false"));
+    $("hs-q").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.q === hsQuality() ? "true" : "false"));
+    $("hs-fps").value = String(+S.hw_fps || 0); $("hs-gl").value = S.hw_backend === "webgl" ? "webgl" : "auto";
+    if (hs.eng) $("hs-explode").textContent = hs.eng.exploded ? "组装" : "拆解";
+    scene.dataset.tpl = hsTheme();
   }
   function renderHardwareScene() {
     if (!scene) return;
     const active = S.ui_skin === "hardware3d";
     scene.hidden = !active;
     document.body.classList.toggle("hardware3d-active", active);
-    if (!active || !D) return;
-    const summaries = { board: D.computer_model || "SYSTEM", cpu: hwData("cpu").rows[0][1] + " / " + hwData("cpu").rows[1][1], gpu: hwData("gpu").rows[0][1], memory: hwData("memory").rows[0][1], disk: hwData("disk").rows[1][1], fan: hwData("fan").rows[0][1] };
-    Object.entries(summaries).forEach(([k,v]) => { const el = scene.querySelector(`[data-hw-value="${k}"]`); if (el) el.textContent = v; });
-    const data = hwData(sceneSelected);
-    $("hs-title").textContent = HW_LABELS[sceneSelected]; $("hs-status").textContent = data.status;
-    $("hs-metrics").innerHTML = data.rows.map(([k,v]) => `<div><small>${k}</small><b>${String(v).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch]))}</b></div>`).join("");
-    scene.querySelectorAll("[data-hw]").forEach(el => el.classList.toggle("selected", el.dataset.hw === sceneSelected));
+    if (!active) { if (hs.open) hsClose(); if (hs.eng) hs.eng.setActive(false); return; }
+    hsSync(); hsHud(); hsEnsure();
+    if (hs.eng) { hs.eng.setActive(true); hs.eng.setTheme(hsTheme()); hs.eng.setQuality(hsQuality()); if (D) hs.eng.setData(D); }
+    if (hs.open && D) hsFill();
   }
   if (scene) {
-    scene.querySelectorAll("[data-hw]").forEach(el => {
-      el.addEventListener("mouseenter", () => { if (S.ui_skin === "hardware3d") { sceneSelected = el.dataset.hw; renderHardwareScene(); } });
-      el.addEventListener("click", () => { sceneSelected = el.dataset.hw; renderHardwareScene(); });
+    $("hs-tpls").innerHTML = HW_THEMES.map(([k, n, c]) => `<button type="button" role="tab" data-tpl="${k}"><i style="background:${c}"></i>${n}</button>`).join("");
+    $("hs-q").innerHTML = HW_QUALITY.map(([k, n]) => `<button type="button" data-q="${k}">${n}</button>`).join("");
+    $("hs-dock").innerHTML = HW_ORDER.map((k, i) => `<button type="button" data-hw="${k}" title="${HW_LABELS[k]}（${i + 1}）"><kbd>${i + 1}</kbd><span>${HW_LABELS[k].replace(" 处理器", "").replace(" 显卡", "").replace(" / 磁盘", "")}</span></button>`).join("");
+    $("hs-tpls").addEventListener("click", (e) => { const b = e.target.closest("button[data-tpl]"); if (!b) return; S.hw_tpl = b.dataset.tpl; save({ hw_tpl: S.hw_tpl }); if (hs.eng) hs.eng.setTheme(S.hw_tpl); hsSync(); });
+    $("hs-q").addEventListener("click", (e) => { const b = e.target.closest("button[data-q]"); if (!b) return; S.hw_quality = b.dataset.q; save({ hw_quality: S.hw_quality }); hsSync(); if (hs.eng) hs.eng.setQuality(S.hw_quality); });
+    $("hs-dock").addEventListener("click", (e) => { const b = e.target.closest("button[data-hw]"); if (b && hs.eng) hs.eng.select(b.dataset.hw); });
+    $("hs-dock").addEventListener("pointerover", (e) => { const b = e.target.closest("button[data-hw]"); if (b && hs.eng) hs.eng.highlight(b.dataset.hw); });
+    $("hs-dock").addEventListener("pointerleave", () => { if (hs.eng) hs.eng.highlight(null); });
+    $("hs-fps").addEventListener("change", (e) => { S.hw_fps = +e.target.value || 0; save({ hw_fps: S.hw_fps }); if (hs.eng) hs.eng.setMaxFps(S.hw_fps); });
+    $("hs-gl").addEventListener("change", (e) => { S.hw_backend = e.target.value; save({ hw_backend: S.hw_backend }); hs.glFallback = false; if (hs.eng) hsReboot(); });
+    $("hs-explode").addEventListener("click", () => { if (!hs.eng) return; const ex = hs.eng.toggleExplode(); $("hs-explode").textContent = ex ? "组装" : "拆解"; });
+    $("hs-home").addEventListener("click", () => { hsClose(); if (hs.eng) hs.eng.back(); });
+    $("hs-card-x").addEventListener("click", () => hsClose());
+    document.addEventListener("keydown", (e) => {
+      if (S.ui_skin !== "hardware3d" || e.target.closest("input,select,textarea")) return;
+      if (e.key === "Escape" && hs.open) hsClose();
+      else if (/^[1-9]$/.test(e.key) && hs.eng) hs.eng.select(HW_ORDER[+e.key - 1]);
+      else if ((e.key === "e" || e.key === "E") && hs.eng) $("hs-explode").click();
     });
-    document.addEventListener("keydown", e => { if (e.key === "Escape" && S.ui_skin === "hardware3d") { sceneSelected = "cpu"; renderHardwareScene(); } });
   }
   function applySkin(changed) {
     const skin = SKIN_IDS.includes(S.ui_skin) ? S.ui_skin : "liquid", cfg = SKINS[skin];
@@ -641,6 +769,7 @@
   if (skinPicker) skinPicker.addEventListener("change", () => {
     S.ui_skin = SKIN_IDS.includes(skinPicker.value) ? skinPicker.value : "liquid";
     applySkin(true); layout(); save({ ui_skin: S.ui_skin }); syncFoldVals();
+    if (D && S.ui_skin !== "hardware3d") update(D);     // 6.8.8：从硬件交互切回时立即补画监控卡片
   });
   // 皮肤会覆盖配色；用户在设置里选了仪表颜色时，仪表颜色仍以用户选择为准
   function applyGaugeOverride() {
@@ -1656,6 +1785,17 @@
     if (!d || !d.cpu) return;
     D = d;
     renderHardwareScene();
+    // 6.8.8：硬件交互皮肤下监控卡片全部隐藏，跳过卡片仪表 / 核心 / 磁盘 / 趋势图的重绘，只保留状态栏、工具状态和后台占用统计
+    if (S.ui_skin === "hardware3d" && !MINI) {
+      const g0 = d.gpu || {};
+      pushHist("cpu", d.cpu.load); pushHist("mem", (d.mem || {}).percent || 0); pushHist("gpu", g0.connected && g0.load != null ? g0.load : 0);
+      if (d.update) syncUpd(d.update);
+      hudTick(); sbUpdate(); syncTools(d.tools);
+      $("updated").textContent = d.updated || "";
+      (d.errors || []).forEach(toast);
+      perfTick(d.perf || {});
+      return;
+    }
     document.body.classList.toggle("blink");          // 告警（≥80）每秒闪烁一次
     const c = d.cpu;
     $("subtitle").textContent = d.subtitle || "";
@@ -2404,12 +2544,6 @@
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const d = await response.json();
         if (!document.hidden) window.rm.update(d);
-        // 6.9.1：关于 页显示 CPU / 内存数据来自 Rust Core 还是 psutil
-        const ce = d.core_engine, abEng = document.getElementById("ab-engine");
-        if (ce && abEng) {
-          const t = ce.active === "Rust Core" ? "Rust Core（CPU / 内存）" : `psutil（Rust Core：${ce.state || "未启用"}）`;
-          if (abEng.textContent !== t) abEng.textContent = t;
-        }
       } catch (e) {
         if (e.name !== "AbortError") console.debug("数据轮询暂时失败", e);
       } finally {

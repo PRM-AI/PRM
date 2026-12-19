@@ -17,8 +17,3 @@ venv/
 # 系统文件
 Thumbs.db
 desktop.ini
-
-# Rust Core 编译产物（构建脚本会重新生成）
-rust_core/target/
-rust_core/*.exe
-rust_core/prm-rust-core

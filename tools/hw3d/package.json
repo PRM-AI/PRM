@@ -1,0 +1,12 @@
+{
+  "name": "prm-hw3d",
+  "private": true,
+  "description": "PRM Beta 6.9.2 硬件交互 3D 场景源码（three.js WebGPURenderer，自动回退 WebGL2）；打包成 web/hw3d.bundle.js（离线、单文件）",
+  "scripts": {
+    "build": "node build.mjs src/hw3d.js ../../web/hw3d.bundle.js"
+  },
+  "devDependencies": {
+    "three": "0.187.0",
+    "esbuild": "0.28.2"
+  }
+}

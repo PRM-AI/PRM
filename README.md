@@ -1,9 +1,9 @@
-# 电脑资源监视器 PC Resource Monitor Beta 6.9.1
+# 电脑资源监视器 PC Resource Monitor Beta 6.9.2
 
-WebView2 + Rust + Python 资源监视器，内置 13 款 UI 皮肤（含粉色果冻与 3D 硬件交互）。CPU / 内存快照由 Rust Core sidecar 采集（不可用时自动回退 psutil）。版本变更见 `更新记录.md`。
+WebView2 + Python 网页版资源监视器，内置 17 款 UI 皮肤（6.8.8 新增 Glimmer / LiquidG / Plasma / SoftUI，硬件交互皮肤是实时 3D 场景，6.9.2 起用 WebGPU 渲染、自动回退 WebGL2，带四款场景模版）。版本变更见 `更新记录.md`。
 
 ## 直接运行
-双击 `PC_Resource_Monitor_Beta6.9.1.exe`（需要 Microsoft Edge WebView2 Runtime，Windows 10/11 一般已自带）。
+双击 `PC_Resource_Monitor_Beta6.9.2.exe`（需要 Microsoft Edge WebView2 Runtime，Windows 10/11 一般已自带）。
 WebView2 窗口打不开时，双击 `浏览器模式运行.bat`，改用 Edge 应用窗口显示。
 
 ## 运行源码
@@ -14,8 +14,9 @@ py main.py
 ```
 
 ## 构建 EXE
-- Windows：双击 `build_windows.bat`（标准 PyInstaller 构建），输出 `dist\PC_Resource_Monitor_Beta6.9.1.exe`。
-- 其他系统：先 `cargo build --release --target x86_64-pc-windows-gnu`（需 mingw-w64）交叉编译 Rust Core，再用 `tools/repack_exe.py --exe 旧版网页版.exe --app . --rust prm-rust-core.exe --out 新.exe`（以旧版 exe 的 Python 3.13 运行库为底重新封装，需 Python 3.13）。
+- Windows：双击 `build_windows.bat`（标准 PyInstaller 构建），输出 `dist\PC_Resource_Monitor_Beta6.9.2.exe`。
+- GitHub Actions：仓库根目录的 `.github/workflows/build-windows.yml`，在 Windows x64 runner 上用同样的 PyInstaller 参数构建。
+- 其他系统（Linux / macOS）：`python3.13 tools/repack_exe.py --exe 旧版网页版.exe --app 源码目录 --out 新.exe`，以旧版网页版 exe 的启动器和运行库为底重新封装（6.8.6～6.9.2 用 Beta 6.8.2 的启动器和运行库为底）。只替换程序模块和数据文件，新增第三方库时必须改回 Windows 标准构建。
 
 ## 笔记本 / 迷你主机的风扇转速（6.8.0）
 LHM 读不到风扇时，打开 设置 → 风扇探测（EC），或液态玻璃皮肤风扇卡片上的“风扇探测”，约 2.5 分钟自动找出本机风扇在 EC 里的位置。需要 PawnIO 驱动（以管理员身份运行一次附带的 LibreHardwareMonitor，按提示安装）和一次 UAC 授权。只读取 EC，不写入。
@@ -36,7 +37,7 @@ LHM 读不到风扇时，打开 设置 → 风扇探测（EC），或液态玻�
 3. 在 GitHub Releases 新建 `vx.y.z`，上传 exe 和 `latest.json` 两个附件，**不要勾选 Pre-release**。用户的程序读取 `releases/latest/download/latest.json`。
 
 ## 测试
-双击 `运行测试.bat`，或 `py -m unittest discover -s tests -v`。
+双击 `运行测试.bat`，或 `py -m unittest discover -s tests -v`（6.9.2：146 项）。
 
 ## 目录
 | 路径 | 内容 |
@@ -45,16 +46,13 @@ LHM 读不到风扇时，打开 设置 → 风扇探测（EC），或液态玻�
 | `updater.py`、`tools/make_manifest.py` | 6.8.3：在线升级（检查、下载校验、替换和回滚）、生成版本清单 latest.json |
 | `sensors/`、`process/` | 传感器读取、LHM / CPU-Z / GPU-Z 进程管理、后台线程池；6.8.0 的 EC 风扇读取（`sensors/ec_core.py`、`process/ec_helper.py`、`process/ec_bridge.py`） |
 | `LpcACPIEC.bin`、`ec_profiles/` | 6.8.0：PawnIO 官方 EC 模块（取自附带的 LHM，原样未改）、内置机型配置（Intel NUC BELM13IBi516W） |
-| `web/` | 界面：`index.html`、`app.js`、`style.css`、`themes.js`，背景 `bg/`、图标 `icons/`、许可 `licenses/` |
+| `web/` | 界面：`index.html`、`app.js`、`style.css`、`themes.js`，背景 `bg/`、图标 `icons/`、许可 `licenses/`；6.8.6 的 3D 场景底图 `hardware_exploded_reference.jpg` |
 | `tests/` | 自动化测试 |
 | `LibreHardwareMonitor.zip`、`CPU-Z.zip`、`GPU-Z.exe` | 随包第三方组件（点击“启用”按钮时才调用） |
 | `MPL-2.0.txt`、`THIRD-PARTY-NOTICES.txt` | 第三方许可 |
-| `rust_core/`、`rust_core_bridge.py` | 6.9.0：Rust Core sidecar（CPU 每核心 / 内存快照）及 Python 桥接 |
 
-
-## Rust Core（6.9.0 / 6.9.1）
-- Rust sidecar：`rust_core/`（sysinfo 0.30，`Cargo.lock` 固定依赖）；Python 桥接：`rust_core_bridge.py`。
-- sidecar 每秒输出一行 JSON（协议号 `protocol: 1`），提供每核心 CPU 和内存快照；不存在 / 退出 / 数据过期时自动回退 psutil，意外退出会自动重启（最多 3 次）。
-- 主程序退出时 sidecar 跟着退出（stdin 管道关闭即退出），不残留进程。
-- 设置 → 关于 →“数据引擎”显示当前数据来源和 Rust Core 状态。
-- Windows 构建前须安装 Rust stable（MSVC 工具链需 VS Build Tools 的 C++ 组件）；`build_windows.bat` 先 `cargo test` / `cargo build --locked --release`，再打包 exe。
+## 硬件交互 3D 场景（6.8.8 起，6.9.2 改为 WebGPU）
+- `web/hw3d.bundle.js`：three.js r187（`three/webgpu` 构建，WebGPU + WebGL2 后端）+ 场景代码的离线打包文件，第一次切到“13 · 硬件交互”时由 `app.js` 动态加载。
+- `tools/hw3d/src/hw3d.js`：场景源码（建模、材质、灯光、四款场景模版 THEMES、画质三档 QUALITY、交互与按需渲染）。
+- 改了源码后重新打包：`cd tools/hw3d && npm install && npm run build`（`build.mjs` 用 esbuild 把 `three` 指向 `three.webgpu.js`）。
+- 设置项：`hw_tpl`（huanlan / jianbai / rouhe / tongyong）、`hw_quality`（ultra / balance / eco）、6.9.2 新增 `hw_fps`（0 = 跟随显示器，或 240 / 165 / 144 / 120 / 60）、`hw_backend`（auto / webgl）。

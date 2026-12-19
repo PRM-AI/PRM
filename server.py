@@ -39,7 +39,7 @@ DEFAULT_SETTINGS = dict(ec_auto=True, theme="galaxy", gauge_color=None, panel_tr
                         ui_skin="liquid", free_layout=None, free_z=None, sb_order=None, sb_pin=False,
                         sb_min=True, sb_taskbar=True, sb_edge="top", sb_t=0.5, sb_scale=1.0, sb_fit=False,
                         sb_fx=0.3, sb_fy=0.2, sb_logo=None, st_folds=None, sb_len=None, fan_hint_shown=False,
-                        update_mode="auto", update_skip=None)
+                        update_mode="auto", update_skip=None, hw_tpl="huanlan", hw_quality="balance", hw_fps=0, hw_backend="auto")
 
 
 class Settings:
