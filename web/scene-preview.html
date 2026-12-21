@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><title>PRM 6.9.5 场景交互预览</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#08111f;color:#e5f1ff;font:15px "Segoe UI","Microsoft YaHei",sans-serif}
+#stage{position:absolute;inset:0}header,aside,footer{position:absolute;background:#102338e8;border:1px solid #345373;border-radius:16px;box-shadow:0 8px 30px #0005}
+header{top:22px;left:24px;right:24px;display:flex;align-items:center;gap:20px;padding:14px 22px}strong{font-size:23px}small{display:block;color:#8cb0d2;letter-spacing:1.5px;font-size:11px}button,label{border:1px solid #365778;border-radius:20px;padding:8px 15px;color:inherit;background:#1a344f;cursor:pointer}button:hover{background:#235782}.active{background:#146eb0}header label{margin-left:auto}aside{right:24px;top:30%;width:250px;padding:22px}aside h2{margin:8px 0 16px}section{border-top:1px solid #345373;padding:12px 0;color:#b8d5ef}footer{bottom:22px;left:24px;right:24px;padding:12px;display:flex;gap:8px;justify-content:center}dialog{background:#14283e;color:white;border:1px solid #476889;border-radius:12px;padding:24px}
+</style>
+<div id="stage"></div>
+<header><div><strong>硬件交互</strong><small>HARDWARE EXPLORER · PRM 6.9.5</small></div><button>幻蓝场景</button><label><input id="rt" type="checkbox"> 实时渲染</label></header>
+<aside id="card"><small>COMPONENT · 交互预览</small><h2 id="title">处理器 CPU</h2><section>硬件参数</section><div id="details">模型　虚拟 CPU<br>状态　悬停高光</div></aside>
+<footer id="dock"></footer>
+<dialog id="confirm"><form method="dialog"><p>实时渲染为全部虚拟硬件3D建模，开启实时渲染会增加系统开销，确定开启实时渲染吗？</p><button value="cancel">取消</button> <button value="yes">确定</button></form></dialog>
+<script src="hw3d.bundle.js"></script>
+<script>
+const themeNames={huanlan:"幻蓝场景",jianbai:"简白场景",rouhe:"柔和场景",tongyong:"通用场景"};
+document.querySelector("header button").textContent=themeNames[new URLSearchParams(location.search).get("theme")] || "幻蓝场景";
+const labels={cpu:"处理器",gpu:"显卡",memory:"内存",board:"主板",disk:"磁盘",cooling:"散热",fan:"风扇",psu:"电源",case:"机箱"};
+let eng=HW3D.create(document.querySelector("#stage"),{theme:new URLSearchParams(location.search).get("theme") || "huanlan",forceWebGL:true,onReady(){eng.setActive(true);eng.highlight("cpu")},onPick(k){document.querySelector("#title").textContent=k?labels[k]:"硬件参数";document.querySelector("#details").textContent=k?"模型　虚拟 "+k.toUpperCase()+"　·　已选中":"请选择硬件"}});
+for(const [k,n] of Object.entries(labels)){let b=document.createElement("button");b.textContent=n;b.onclick=()=>eng.select(k);document.querySelector("#dock").append(b)}
+const rt=document.querySelector("#rt"),dlg=document.querySelector("#confirm");
+rt.onchange=()=>{if(rt.checked){rt.checked=false;dlg.returnValue="";dlg.showModal()}else eng.setRealtime(false)};
+dlg.onclose=()=>{rt.checked=dlg.returnValue==="yes";eng.setRealtime(rt.checked)};
+</script>
+</html>

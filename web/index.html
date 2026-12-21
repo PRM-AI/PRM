@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PC Resource Monitor Beta 6.9.2</title>
+<title>PC Resource Monitor Beta 6.9.5</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -34,7 +34,7 @@
   <header>
     <div class="logo ic" id="logo" data-tip="logo"></div>
     <div class="titles" data-tip="title">
-      <h1>电脑资源监视器 <span class="ver">Beta6.9.2</span></h1>
+      <h1>电脑资源监视器 <span class="ver">Beta6.9.5</span></h1>
       <div class="sub" id="subtitle">正在读取电脑型号…</div>
     </div>
     <div class="hud" id="hud">
@@ -125,7 +125,7 @@
       <div class="disks" id="disks"><div class="empty">正在读取磁盘…</div></div>
     </section>
 
-    <!-- Beta 6.9.2：硬件交互皮肤（实时 3D，WebGPU / WebGL2）。原 6.8.8 说明：四款交互模版（幻蓝 / 简白 / 柔和 / 通用），悬停硬件 3D 浮出高亮，单击弹出玻璃信息卡 -->
+    <!-- Beta 6.9.5：硬件交互皮肤（实时 3D，WebGPU / WebGL2）。原 6.8.8 说明：四款交互模版（幻蓝 / 简白 / 柔和 / 通用），悬停硬件 3D 浮出高亮，单击弹出玻璃信息卡 -->
     <section id="hardware-scene" aria-label="硬件交互场景" hidden>
       <div class="hs-view" id="hs-view">
         <div class="hs3d" id="hs3d"><div class="hs3d-load"><i></i>正在载入 3D 场景…</div></div>
@@ -134,6 +134,7 @@
           <div class="hs-brand"><b>硬件交互</b><small>HARDWARE EXPLORER</small></div>
           <div class="hs-tpls" id="hs-tpls" role="tablist" aria-label="交互模版"></div>
           <div class="hs-tools">
+            <label class="hs-sel hs-realtime"><span>实时渲染</span><input type="checkbox" id="hs-realtime" role="switch" aria-label="实时渲染"></label>
             <div class="hs-q" id="hs-q" role="group" aria-label="画质"></div>
             <label class="hs-sel" title="帧率上限：默认跟随显示器刷新率"><span>帧率</span><select id="hs-fps"><option value="0">跟随显示器</option><option value="240">240</option><option value="165">165</option><option value="144">144</option><option value="120">120</option><option value="60">60</option></select></label>
             <label class="hs-sel" title="渲染后端：自动优先 WebGPU，不支持时用 WebGL2"><span>渲染</span><select id="hs-gl"><option value="auto">自动（WebGPU）</option><option value="webgl">WebGL2</option></select></label>
@@ -199,24 +200,28 @@
       <summary><b>界面风格</b><span class="val" id="st-skin-v">界面选择</span><i class="chev"></i></summary>
     <section>
       <select id="st-skin" class="skin-select">
-        <!-- 6.8.8：液态玻璃是默认皮肤，排第一、编号 01；赛博朋克顺延为 02。编号必须 01～13 连续不重复（tests/test_beta687.py） -->
-        <option value="glimmer">Glimmer</option>
-        <option value="liquidg">LiquidG</option>
-        <option value="plasma">Plasma</option>
-        <option value="softui">SoftUI</option>
-        <option value="liquid">01 · 液态玻璃（默认）</option>
-        <option value="cyberpunk">02 · 赛博朋克</option>
-        <option value="future">03 · 未来世界</option>
-        <option value="tactical">04 · 战术指挥</option>
-        <option value="blackgold">05 · 黑金旗舰</option>
-        <option value="aerospace">06 · 航天控制</option>
-        <option value="holographic">07 · 全息投影</option>
-        <option value="workstation">08 · 专业工作站</option>
-        <option value="galaxy">09 · 银河星际</option>
-        <option value="minimal">10 · 极简商务</option>
-        <option value="esports">11 · 动感红黑</option>
-        <option value="jelly">12 · 粉色果冻</option>
-        <option value="hardware3d">13 · 硬件交互</option>
+        <!-- 6.9.5：英文风格与中文皮肤分组，并标注排版模式 -->
+        <optgroup label="英文风格（4 款）">
+          <option value="glimmer">Glimmer · 经典排版</option>
+          <option value="liquidg">LiquidG · 经典排版</option>
+          <option value="plasma">Plasma · 自由排版</option>
+          <option value="softui">SoftUI · 亮色经典</option>
+        </optgroup>
+        <optgroup label="中文皮肤（13 款）">
+          <option value="liquid">01 · 液态玻璃（默认 · 自由排版）</option>
+          <option value="hardware3d">02 · 硬件交互（3D 展示台）</option>
+          <option value="cyberpunk">03 · 赛博朋克 · 经典</option>
+          <option value="future">04 · 未来世界 · HUD 中心</option>
+          <option value="tactical">05 · 战术指挥 · 经典</option>
+          <option value="blackgold">06 · 黑金旗舰 · 经典</option>
+          <option value="aerospace">07 · 航天控制 · 经典</option>
+          <option value="holographic">08 · 全息投影 · 经典</option>
+          <option value="workstation">09 · 专业工作站 · 经典</option>
+          <option value="galaxy">10 · 银河星际 · 经典</option>
+          <option value="minimal">11 · 极简商务 · 亮色经典</option>
+          <option value="esports">12 · 动感红黑 · 经典</option>
+          <option value="jelly">13 · 粉色果冻 · 经典</option>
+        </optgroup>
       </select>
       <div class="st-note">切换皮肤会同时换上该皮肤配套的背景（已导入自定义背景时保留自定义背景）。液态玻璃皮肤下可拖动卡片标题移动卡片、拖动边缘或四角调整大小，靠近窗口边缘或其他卡片时自动吸附；双击卡片标题铺满所在空白区域；“重置布局”恢复默认排列。</div>
     </section>
@@ -346,7 +351,7 @@
   <div class="ab-body">
     <div class="ab-hero">
       <div class="ab-logo ic" id="ab-logo"></div>
-      <div><div class="ab-name">电脑资源监视器</div><div class="ab-ver">PC Resource Monitor <b>Beta 6.9.2</b></div></div>
+      <div><div class="ab-name">电脑资源监视器</div><div class="ab-ver">PC Resource Monitor <b>Beta 6.9.5</b></div></div>
     </div>
     <div class="ab-grid">
       <label>开发者</label><span>Chang X</span>
@@ -375,6 +380,13 @@
   <div class="st-foot"><button class="sbtn" id="ab-ok">确定</button></div>
 </div>
 
+<dialog id="hs-render-confirm" class="hs-render-dialog">
+  <form method="dialog">
+    <h3>开启实时渲染</h3>
+    <p>实时渲染为全部虚拟硬件3D建模，开启实时渲染会增加系统开销，确定开启实时渲染吗？</p>
+    <div><button value="cancel">取消</button><button value="confirm">确定</button></div>
+  </form>
+</dialog>
 <div id="tip" class="hidden"></div>
 <div id="toast" class="hidden"></div>
 <script src="themes.js"></script>

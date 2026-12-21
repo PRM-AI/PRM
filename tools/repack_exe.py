@@ -1,7 +1,7 @@
 # 在 Linux / 任意系统生成 Windows exe：沿用 Beta6.3.1 网页版 exe 的 PyInstaller 启动器、Python 3.13 运行库
 # 和 pywebview / pythonnet / WebView2 组件，替换为本目录的程序模块、web 文件夹和 LHM / CPU-Z / GPU-Z。
 # 必须用 Python 3.13 运行。用法：python3.13 tools/repack_exe.py --exe 旧版网页版.exe --app 源码目录 --out 新.exe
-# 在 Windows 上更推荐直接运行 build_windows.bat（标准 PyInstaller 构建）。
+# 在 Windows 上更推荐直接运行 build_windows_fixed.bat（标准 PyInstaller 构建）。
 import argparse, marshal, os, struct, sys, zlib, importlib.util
 ap=argparse.ArgumentParser(); ap.add_argument("--exe"); ap.add_argument("--app"); ap.add_argument("--out"); a=ap.parse_args()
 assert sys.version_info[:2]==(3,13)

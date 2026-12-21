@@ -249,11 +249,25 @@ def make_server(app, port=0):
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
             for k, v in (extra or {}).items():
                 self.send_header(k, v)
             self.end_headers()
             if self.command != "HEAD":
                 self.wfile.write(body)
+
+        def _is_local_origin(self):
+            origin = (self.headers.get("Origin") or "").strip().lower()
+            if not origin or origin == "null":
+                return True
+            u = urlparse(origin)
+            return u.hostname in ("127.0.0.1", "localhost", "::1")
+
+        def _safe_int(self, val, default=0):
+            try:
+                return int(val or default)
+            except (TypeError, ValueError):
+                return default
 
         def _json(self, obj, code=200):
             self._send(code, json.dumps(obj, ensure_ascii=False).encode("utf-8"))
@@ -307,7 +321,7 @@ def make_server(app, port=0):
                 pass
 
         def _body(self, limit=4 * 2**20):
-            n = int(self.headers.get("Content-Length") or 0)
+            n = self._safe_int(self.headers.get("Content-Length"), 0)
             if n > limit:
                 raise ValueError("请求过大")
             return self.rfile.read(n) if n else b""
@@ -337,6 +351,8 @@ def make_server(app, port=0):
             return self._file(full)
 
         def do_POST(self):
+            if not self._is_local_origin():
+                return self._json({"error": "forbidden origin"}, 403)
             u = urlparse(self.path)
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
             try:
@@ -353,7 +369,7 @@ def make_server(app, port=0):
                     ext = os.path.splitext(name)[1].lower()
                     if ext not in IMAGE_EXT | VIDEO_EXT:
                         return self._json({"error": "不支持的文件类型：" + ext}, 400)
-                    n = int(self.headers.get("Content-Length") or 0)
+                    n = self._safe_int(self.headers.get("Content-Length"), 0)
                     if n <= 0 or n > MAX_UPLOAD:
                         return self._json({"error": "文件为空或超过 1 GB"}, 400)
                     os.makedirs(MEDIA_DIR, exist_ok=True)
@@ -367,7 +383,10 @@ def make_server(app, port=0):
                             f.write(chunk)
                             left -= len(chunk)
                     if left:
-                        os.remove(tmp)
+                        try:
+                            os.remove(tmp)
+                        except OSError:
+                            pass
                         return self._json({"error": "上传中断"}, 400)
                     return self._json(app.settings.add_background(name, tmp))
                 if u.path == "/api/upload_logo":
@@ -375,7 +394,7 @@ def make_server(app, port=0):
                     ext = os.path.splitext(name)[1].lower()
                     if ext not in IMAGE_EXT:
                         return self._json({"error": "徽章图标只支持图片或 GIF：" + ext}, 400)
-                    n = int(self.headers.get("Content-Length") or 0)
+                    n = self._safe_int(self.headers.get("Content-Length"), 0)
                     if n <= 0 or n > MAX_LOGO:
                         return self._json({"error": "文件为空或超过 20 MB"}, 400)
                     os.makedirs(MEDIA_DIR, exist_ok=True)
@@ -406,7 +425,7 @@ def make_server(app, port=0):
                     ec = app.collector.ec
                     if not ec.check_token(q.get("token", "")):
                         return self._json({"error": "forbidden"}, 403)
-                    n = int(self.headers.get("Content-Length") or 0)
+                    n = self._safe_int(self.headers.get("Content-Length"), 0)
                     if n <= 0 or n > 1024 * 1024:
                         return self._json({"error": "bad size"}, 400)
                     data = json.loads(self.rfile.read(n) or b"{}")

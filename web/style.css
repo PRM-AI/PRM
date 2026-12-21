@@ -1141,7 +1141,7 @@ body[data-ui-skin="jelly"] { --accent:#ff91cc; --accent-lo:#d94f9d; --accent-hi:
 #hardware-scene[hidden] { display: none !important; }
 #hardware-scene { position: absolute; inset: 0; z-index: 3; color: #eaf4ff; background: #030814; border-radius: var(--r); overflow: hidden; contain: layout paint;
   --acc: #3fa9ff; --acc2: #a24bff; --glass: rgba(10,22,48,.42); --line: rgba(160,210,255,.28); font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif; }
-#hardware-scene[data-tpl="jianbai"] { color: #1f2a3d; background: #e9ecf1; --acc: #5b78f0; --acc2: #9aa9ff; --glass: rgba(255,255,255,.55); --line: rgba(40,60,100,.16); }
+#hardware-scene[data-tpl="jianbai"] { color: #182235; background: #cfd5df; --acc: #2f54eb; --acc2: #597ef7; --glass: rgba(242,245,250,.82); --line: rgba(28,42,72,.22); }
 #hardware-scene[data-tpl="rouhe"] { background: #04122e; --acc: #4fc3ff; --acc2: #6d7bff; }
 #hardware-scene[data-tpl="tongyong"] { background: #08090b; --acc: #5fd1ff; --acc2: #ff9b54; }
 body.hardware3d-active #main > .pane, body.hardware3d-active #main > .sash { visibility: hidden; pointer-events: none; }
@@ -1471,10 +1471,318 @@ body[data-ui-skin="softui"] .sb-logo i { filter: saturate(1.3) brightness(.75); 
 #hardware-scene[data-tpl="jianbai"] .hs-card-body div { border-top-color: rgba(40,60,100,.08); }
 #hardware-scene[data-tpl="jianbai"] .hs-card-body small { color: #5d6a82; }
 #hardware-scene[data-tpl="jianbai"] .hs-card-x { color: #1f2a3d; border-color: rgba(40,60,100,.2); background: rgba(255,255,255,.7); }
-/* 6.9.2：帧率上限 / 渲染后端下拉框，HUD 里的后端与帧率 */
+/* 6.9.3：帧率上限 / 渲染后端下拉框，HUD 里的后端与帧率 */
 .hs-sel { display: flex; align-items: center; gap: 4px; height: 30px; padding: 0 4px 0 10px; border-radius: 999px; border: 1px solid var(--line); font-size: 12px; white-space: nowrap; }
 .hs-sel span { opacity: .7; }
 .hs-sel select { height: 24px; border: 0; border-radius: 999px; padding: 0 6px; font: inherit; color: inherit; background: rgba(255,255,255,.08); cursor: pointer; }
 .hs-sel select option { color: #111; }
 .hs-gfx { margin: 2px 0 0; font: 600 10px/1.2 Consolas, monospace; letter-spacing: .08em; opacity: .7; }
 @media (max-width: 1280px) { .hs-sel span { display: none; } }
+
+/* ============================================================
+   Magic-Animator inspired premium motion layer (6.9.3)
+   Applied to ALL skins EXCEPT liquid (液态玻璃).
+   Principles: purposeful, natural easing, feedback > decoration,
+   respect prefers-reduced-motion.
+   ============================================================ */
+
+/* Shared easing tokens */
+body:not([data-ui-skin="liquid"]) {
+  --ma-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ma-ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --ma-ease-soft: cubic-bezier(0.25, 0.8, 0.25, 1);
+  --ma-dur-fast: 160ms;
+  --ma-dur: 280ms;
+  --ma-dur-slow: 420ms;
+}
+
+/* Pane entrance + hover lift (classic / hud layouts) */
+body:not([data-ui-skin="liquid"]) .pane {
+  transition:
+    transform var(--ma-dur) var(--ma-ease-out),
+    box-shadow var(--ma-dur) var(--ma-ease-out),
+    border-color var(--ma-dur-fast) ease,
+    opacity var(--ma-dur) var(--ma-ease-soft);
+}
+body:not([data-ui-skin="liquid"]) .pane:not(.moving):hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 0.9em 2em rgba(0, 0, 0, 0.35),
+    0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent),
+    0 0 1.4em color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+/* Header buttons & chips – elastic press + glow */
+body:not([data-ui-skin="liquid"]) .hbtn,
+body:not([data-ui-skin="liquid"]) .chip {
+  transition:
+    transform var(--ma-dur-fast) var(--ma-ease-spring),
+    border-color var(--ma-dur-fast) ease,
+    background var(--ma-dur-fast) ease,
+    box-shadow var(--ma-dur) var(--ma-ease-out),
+    color var(--ma-dur-fast) ease;
+}
+body:not([data-ui-skin="liquid"]) .hbtn:hover,
+body:not([data-ui-skin="liquid"]) .chip:hover {
+  transform: translateY(-1px) scale(1.03);
+  box-shadow: 0 0 0.9em color-mix(in srgb, var(--accent) 40%, transparent);
+}
+body:not([data-ui-skin="liquid"]) .hbtn:active,
+body:not([data-ui-skin="liquid"]) .chip:active {
+  transform: scale(0.96);
+  transition-duration: 80ms;
+}
+
+/* Logo subtle breathe */
+body:not([data-ui-skin="liquid"]) .logo {
+  transition: filter var(--ma-dur) var(--ma-ease-soft), transform var(--ma-dur) var(--ma-ease-spring);
+}
+body:not([data-ui-skin="liquid"]) .logo:hover {
+  transform: scale(1.06);
+  filter: drop-shadow(0 0 0.7em color-mix(in srgb, var(--accent) 70%, transparent));
+}
+
+/* Gauge / progress bars – smoother fill */
+body:not([data-ui-skin="liquid"]) .bar i,
+body:not([data-ui-skin="liquid"]) .gauge,
+body:not([data-ui-skin="liquid"]) .sb-bars i::after {
+  transition: width 0.45s var(--ma-ease-out), height 0.45s var(--ma-ease-out), transform 0.45s var(--ma-ease-out);
+}
+
+/* Detail cards */
+body:not([data-ui-skin="liquid"]) .dcard {
+  transition:
+    transform var(--ma-dur) var(--ma-ease-out),
+    border-color var(--ma-dur-fast) ease,
+    box-shadow var(--ma-dur) var(--ma-ease-out),
+    background var(--ma-dur) ease;
+}
+body:not([data-ui-skin="liquid"]) .dcard:hover {
+  transform: translateY(-2px) scale(1.015);
+  box-shadow: 0 0.6em 1.4em rgba(0, 0, 0, 0.28);
+}
+
+/* Popup / settings panels */
+body:not([data-ui-skin="liquid"]) .popup {
+  transition: opacity var(--ma-dur) var(--ma-ease-soft), transform var(--ma-dur) var(--ma-ease-out);
+}
+body:not([data-ui-skin="liquid"]) .popup:not(.hidden) {
+  animation: ma-popup-in var(--ma-dur) var(--ma-ease-out) both;
+}
+@keyframes ma-popup-in {
+  from { opacity: 0; transform: translateY(0.6em) scale(0.97); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* Title bar subtle sheen on accent text */
+body:not([data-ui-skin="liquid"]) .titles h1 {
+  transition: text-shadow var(--ma-dur) var(--ma-ease-soft), letter-spacing 0.3s ease;
+}
+body:not([data-ui-skin="liquid"]) .titles .ver {
+  transition: color var(--ma-dur-fast) ease, text-shadow var(--ma-dur) ease;
+}
+
+/* State chips – soft pulse when not alarming */
+body:not([data-ui-skin="liquid"]) .chip.state:not(.alarm) .led {
+  animation: ma-led-breathe 2.8s var(--ma-ease-soft) infinite;
+}
+@keyframes ma-led-breathe {
+  0%, 100% { opacity: 1; box-shadow: 0 0 0.35em currentColor; }
+  50%      { opacity: 0.65; box-shadow: 0 0 0.7em currentColor; }
+}
+
+/* Skin-fx floating particles (subtle ambient) – only when #skin-fx present */
+body:not([data-ui-skin="liquid"]) #skin-fx i {
+  animation: ma-float 9s var(--ma-ease-soft) infinite;
+}
+body:not([data-ui-skin="liquid"]) #skin-fx i:nth-child(2) { animation-duration: 11s; animation-delay: -2s; }
+body:not([data-ui-skin="liquid"]) #skin-fx i:nth-child(3) { animation-duration: 13s; animation-delay: -4s; }
+body:not([data-ui-skin="liquid"]) #skin-fx i:nth-child(4) { animation-duration: 10s; animation-delay: -1s; }
+@keyframes ma-float {
+  0%, 100% { transform: translateY(0) scale(1); opacity: 0.35; }
+  50%      { transform: translateY(-1.2em) scale(1.08); opacity: 0.55; }
+}
+
+/* Switch toggle – springy knob */
+body:not([data-ui-skin="liquid"]) .switch i::after,
+body:not([data-ui-skin="liquid"]) .trow .sw::after {
+  transition: transform 0.28s var(--ma-ease-spring), background 0.2s ease;
+}
+
+/* Fold / chevron */
+body:not([data-ui-skin="liquid"]) .chev {
+  transition: transform 0.28s var(--ma-ease-out);
+}
+
+/* Sidebar items */
+body:not([data-ui-skin="liquid"]) .sb-t {
+  transition: transform 0.22s var(--ma-ease-out), opacity 0.2s ease, background 0.2s ease;
+}
+body:not([data-ui-skin="liquid"]) .sb-t:hover {
+  transform: translateX(3px);
+}
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  body:not([data-ui-skin="liquid"]) .pane,
+  body:not([data-ui-skin="liquid"]) .hbtn,
+  body:not([data-ui-skin="liquid"]) .chip,
+  body:not([data-ui-skin="liquid"]) .logo,
+  body:not([data-ui-skin="liquid"]) .dcard,
+  body:not([data-ui-skin="liquid"]) .popup,
+  body:not([data-ui-skin="liquid"]) .sb-t {
+    transition-duration: 0.01ms !important;
+    animation: none !important;
+    transform: none !important;
+  }
+  body:not([data-ui-skin="liquid"]) .chip.state .led,
+  body:not([data-ui-skin="liquid"]) #skin-fx i {
+    animation: none !important;
+  }
+}
+
+
+/* === Beta 6.9.5: 对比度与可读性修复 === */
+#hardware-scene[data-tpl="jianbai"] .hs-hud { background: rgba(242,245,250,.88); border-color: rgba(28,42,72,.22); box-shadow: 0 8px 24px rgba(15,25,45,.14); }
+#hardware-scene[data-tpl="jianbai"] .hs-hud b { text-shadow: none; font-weight: 800; }
+#hardware-scene[data-tpl="jianbai"] .hs-dock { background: rgba(242,245,250,.88); border-color: rgba(28,42,72,.22); box-shadow: 0 8px 26px rgba(15,25,45,.16); }
+#hardware-scene[data-tpl="jianbai"] .hs-tpls { background: rgba(242,245,250,.82); border-color: rgba(28,42,72,.22); }
+#hardware-scene[data-tpl="jianbai"] .hs-hint { color: #1f2b40; background: rgba(242,245,250,.72); }
+.hs-hint { left: 50%; right: auto; transform: translateX(-50%); bottom: 10px; padding: 3px 14px; border-radius: 999px; background: rgba(8,14,28,.58); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); opacity: .88; white-space: nowrap; }
+#hardware-scene[data-tpl="rouhe"] .hs-hint { background: rgba(16,12,24,.72); color: #f1f5ff; }
+
+
+/* ============================================================
+   Beta 6.9.5 · Magic-Animator interaction polish
+   Hardware scene controls/cards only; liquid skin remains untouched.
+   ============================================================ */
+body:not([data-ui-skin="liquid"]) #hardware-scene .hs-btn,
+body:not([data-ui-skin="liquid"]) #hardware-scene .hs-tpls button,
+body:not([data-ui-skin="liquid"]) #hardware-scene .hs-q button,
+body:not([data-ui-skin="liquid"]) #hardware-scene .hs-dock button,
+body:not([data-ui-skin="liquid"]) #hardware-scene .hs-card-x {
+  transition: transform 190ms var(--ma-ease-spring, cubic-bezier(.34,1.4,.64,1)),
+              box-shadow 260ms var(--ma-ease-out, cubic-bezier(.22,1,.36,1)),
+              border-color 180ms ease, background 180ms ease, color 180ms ease;
+  will-change: transform;
+}
+body:not([data-ui-skin="liquid"]) #hardware-scene .hs-btn:hover,
+body:not([data-ui-skin="liquid"]) #hardware-scene .hs-tpls button:hover,
+body:not([data-ui-skin="liquid"]) #hardware-scene .hs-q button:hover,
+body:not([data-ui-skin="liquid"]) #hardware-scene .hs-dock button:hover,
+body:not([data-ui-skin="liquid"]) #hardware-scene .hs-card-x:hover {
+  transform: translateY(-2px) scale(1.035);
+  box-shadow: 0 0 1.1em color-mix(in srgb, var(--accent, #65dfff) 35%, transparent);
+}
+body:not([data-ui-skin="liquid"]) #hardware-scene .hs-btn:active,
+body:not([data-ui-skin="liquid"]) #hardware-scene .hs-tpls button:active,
+body:not([data-ui-skin="liquid"]) #hardware-scene .hs-q button:active,
+body:not([data-ui-skin="liquid"]) #hardware-scene .hs-dock button:active {
+  transform: scale(.96);
+}
+body:not([data-ui-skin="liquid"]) #hardware-scene .hs-card:not([hidden]) {
+  transform-origin: 85% 50%;
+  animation: ma-hardware-card-in 360ms cubic-bezier(.2,1.25,.35,1) both;
+}
+@keyframes ma-hardware-card-in {
+  from { opacity: 0; transform: translate3d(18px, 8px, 0) scale(.965); filter: blur(5px); }
+  to   { opacity: 1; transform: translate3d(0,0,0) scale(1); filter: blur(0); }
+}
+body:not([data-ui-skin="liquid"]) #hardware-scene .hs-live i {
+  animation: ma-hardware-live 2.4s ease-in-out infinite;
+}
+@keyframes ma-hardware-live {
+  0%,100% { opacity: .95; box-shadow: 0 0 5px currentColor; }
+  50% { opacity: .55; box-shadow: 0 0 12px currentColor; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body:not([data-ui-skin="liquid"]) #hardware-scene *,
+  body:not([data-ui-skin="liquid"]) #hardware-scene *::before,
+  body:not([data-ui-skin="liquid"]) #hardware-scene *::after {
+    animation: none !important; transition-duration: .01ms !important;
+    filter: none !important; transform: none !important;
+  }
+}
+
+/* Hardware scene rendering switch */
+.hs-realtime { gap: 8px; }
+.hs-realtime span { display: inline; }
+.hs-realtime input { appearance: none; width: 32px; height: 18px; border: 1px solid var(--line); border-radius: 12px; background: #526071; cursor: pointer; position: relative; }
+.hs-realtime input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: white; transition: transform .15s; }
+.hs-realtime input:checked { background: #258be0; }
+.hs-realtime input:checked::after { transform: translateX(14px); }
+.hs-realtime input:focus-visible { outline: 2px solid #49aaff; outline-offset: 2px; }
+.hs-render-dialog { max-width: min(420px, 85vw); color: #e9f2ff; background: #172638; border: 1px solid #43607b; border-radius: 14px; padding: 22px; }
+.hs-render-dialog::backdrop { background: #0008; }
+.hs-render-dialog h3 { margin: 0 0 12px; }
+.hs-render-dialog p { line-height: 1.6; }
+.hs-render-dialog form > div { display: flex; justify-content: flex-end; gap: 8px; }
+.hs-render-dialog button { padding: 6px 16px; border-radius: 8px; border: 1px solid #43607b; color: inherit; background: #263b52; cursor: pointer; }
+.hs-render-dialog button[value="confirm"] { background: #176cba; }
+
+/* Hardware scene header */
+#hardware-scene .hs-bar {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+  gap: 8px 12px;
+  padding: 10px 14px;
+  justify-items: center;
+  align-items: center;
+}
+#hardware-scene .hs-brand {
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+}
+#hardware-scene .hs-brand b { font-size: 17px; line-height: 1.2; }
+#hardware-scene .hs-brand small { font-size: 9px; line-height: 1.2; letter-spacing: .16em; }
+#hardware-scene .hs-tpls { grid-column: 3; justify-self: end; margin: 0; flex-wrap: wrap; justify-content: center; }
+#hardware-scene .hs-tools {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  max-width: 100%;
+}
+#hardware-scene .hs-tools > * { flex: 0 0 auto; }
+#hardware-scene .hs-btn { justify-content: center; min-width: 54px; }
+#hardware-scene .hs-hud { top: calc(var(--hs-bar-height, 100px) + 24px); }
+#hardware-scene .hs-vignette { background: radial-gradient(ellipse 85% 78% at 50% 52%, transparent 68%, rgba(15,27,43,.19)); }
+@media (max-width: 900px) {
+  #hardware-scene .hs-bar { grid-template-columns: minmax(0,1fr); }
+  #hardware-scene .hs-brand, #hardware-scene .hs-tpls { grid-column: 1; justify-self: center; }
+  #hardware-scene .hs-tools { grid-column: 1; }
+}
+
+/* Compact hardware toolbar */
+#hardware-scene .hs-bar {
+ display:flex; flex-wrap:nowrap; align-items:center; justify-content:flex-start;
+ gap:9px; padding:5px 9px; border-radius:13px; overflow-x:auto;
+ scrollbar-width:thin;
+}
+#hardware-scene .hs-brand {
+ display:flex; flex:0 0 auto; flex-direction:column; align-items:flex-start;
+ gap:2px; text-align:left; grid-column:auto;
+}
+#hardware-scene .hs-brand b { font-size:15px; line-height:1.15; }
+#hardware-scene .hs-brand small { font-size:8px; line-height:1.1; letter-spacing:.12em; }
+#hardware-scene .hs-tpls { flex:0 0 auto; flex-wrap:nowrap; margin:0; padding:2px; }
+#hardware-scene .hs-tpls button { height:25px; padding:0 9px; gap:4px; font-size:12px; }
+#hardware-scene .hs-tools { display:flex; flex:0 0 auto; flex-wrap:nowrap; align-items:center; justify-content:flex-start; gap:5px; margin-left:auto; max-width:none; }
+#hardware-scene .hs-q { padding:2px; }
+#hardware-scene .hs-q button { height:22px; padding:0 8px; }
+#hardware-scene .hs-sel, #hardware-scene .hs-btn { height:27px; }
+#hardware-scene .hs-btn { padding:0 10px; min-width:0; }
+#hardware-scene .hs-sel { padding:0 5px 0 8px; }
+#hardware-scene .hs-sel span { display:inline; }
+#hardware-scene .hs-sel select { height:22px; }
+#hardware-scene .hs-hud { top:calc(var(--hs-bar-height,40px) + 24px); }
+/* Keep the toolbar as small as its contents allow. */
+#hardware-scene .hs-bar { right:auto; width:max-content; max-width:calc(100% - 24px); }
+#hardware-scene .hs-tools { margin-left:0; }

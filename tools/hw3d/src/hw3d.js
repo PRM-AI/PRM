@@ -1,7 +1,7 @@
-// PRM Beta 6.9.2 · 硬件交互 3D 场景（three.js r187 WebGPURenderer：优先 WebGPU，不支持时自动回退 WebGL2；esbuild 打包成 web/hw3d.bundle.js，离线可用）
-// 设计参考游戏 / 产品展示台：PBR 金属与玻璃材质 + 环境反射、实时阴影、辉光后处理、轨道相机、悬停浮起描边、
-// 单击镜头飞近并隔离部件、拆解 / 组装动画、风扇转速与 RGB 灯色跟随真实传感器。
-// 低开销：没有交互时降到低帧率，60 秒无操作后完全停止渲染（节能模式静止即停止）；窗口隐藏 / 切走皮肤时停止。
+// PRM Beta 6.9.3+ · 硬件交互 3D 场景（three.js r187 WebGPURenderer：优先 WebGPU，不支持时自动回退 WebGL2；esbuild 打包成 web/hw3d.bundle.js，离线可用）
+// 设计参考顶级游戏引擎产品展示逻辑（Unreal/Unity 级流畅优化思路移植到 Web）：PBR 金属与玻璃材质 + 环境反射、实时阴影、辉光后处理、轨道相机、
+// 悬停 0.4s 停留后浮起描边、单击镜头飞近并隔离部件、拆解 / 组装动画、风扇转速与 RGB 灯色跟随真实传感器。
+// 流畅优化：自适应像素倍率、按需渲染、静止降帧/停帧、60 秒无操作完全停止；窗口隐藏 / 切走皮肤时停止；简白场景改为高级灰以降低过曝与后处理开销。
 import * as THREE from "three/webgpu";
 import { pass, uniform, reflector, vec3 } from "three/tsl";
 import { bloom as bloomFx } from "three/examples/jsm/tsl/display/BloomNode.js";
@@ -17,16 +17,17 @@ const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 // ------------------------------------------------------------------ 场景模版（光照 / 材质预设）
 export const THEMES = {
-  huanlan: { name: "幻蓝", bg: ["#0b1d4a", "#020615"], fog: "#040a1f", fogD: [16, 42], floor: "#0a1430", floorRough: 0.28, floorMetal: 0.85,
+  huanlan: { name: "幻蓝", bg: ["#416fa5", "#172d50"], fog: "#263f60", fogD: [16, 42], floor: "#293f60", floorRough: 0.28, floorMetal: 0.85,
     ring: "#2f8dff", rim1: "#2a7bff", rim2: "#a24bff", key: 2.1, env: 0.75, bloom: [0.8, 0.55, 0.78], caseColor: "#11141c", caseGlass: "#7fb8ff", accent: "#3fa9ff", particles: "#7cc4ff", exposure: 1.05 },
-  jianbai: { name: "简白", bg: ["#f4f6f9", "#c9ced6"], fog: "#dfe3e9", fogD: [30, 70], floor: "#e9ecf0", floorRough: 0.42, floorMetal: 0.15,
-    ring: null, rim1: "#ffffff", rim2: "#b9c8ff", key: 2.6, env: 1.05, bloom: [0.12, 0.3, 1.25], caseColor: "#eef0f3", caseGlass: "#ffffff", accent: "#6e8cff", particles: null, exposure: 1.0 },
+  // 6.9.3+ 优化：简白 → 高级灰色（冷调中性灰，降低过曝与 bloom 开销，提升观感与流畅度）
+  jianbai: { name: "简白", bg: ["#f1f5fb", "#b7c6d8"], fog: "#aebed0", fogD: [22, 55], floor: "#b6c4d4", floorRough: 0.38, floorMetal: 0.45,
+    ring: null, rim1: "#c8cdd6", rim2: "#8a9bb8", key: 2.15, env: 0.85, bloom: [0.28, 0.42, 0.95], caseColor: "#e1e8f0", caseGlass: "#c6d9ec", accent: "#6485a5", particles: null, exposure: 0.98 },
   // 柔和（6.8.8 起）：黄昏城市落地窗前的工作台——木桌、书架、台灯、工具、全息蓝图与悬浮面板；黑色双层玻璃机箱 + 橙色光圈风扇 + 白色硬管水冷
-  rouhe: { name: "柔和", office: true, start: "asm", bg: ["#2a2633", "#0c0b10"], fog: "#17141c", fogD: [34, 80], floor: "#3b2a20", floorRough: 0.5, floorMetal: 0,
+  rouhe: { name: "柔和", office: true, start: "asm", bg: ["#776357", "#302d40"], fog: "#514858", fogD: [34, 80], floor: "#3b2a20", floorRough: 0.5, floorMetal: 0,
     ring: null, rim1: "#ff9a4d", rim2: "#8fd0ff", key: 2.6, keyPos: [-4, 10, -16], keyColor: "#ffb27a", env: 0.5, bloom: [0.85, 0.5, 0.62], caseColor: "#0d0e11", caseGlass: "#cfeaff",
     caseEdge: "#a8deff", accent: "#ff8a3d", gpuColor: "#e4e7ec", particles: null, exposure: 1.18,
     asmView: { pos: [4.6, 6.3, 14.2], target: [1.7, 2.5, -1.5] }, homeView: { pos: [-1.0, 7.4, 20.5], target: [0.8, 2.6, -0.6] } },
-  tongyong: { name: "通用", bg: ["#2a2d33", "#08090b"], fog: "#0b0c0e", fogD: [16, 44], floor: "#14161a", floorRough: 0.35, floorMetal: 0.6,
+  tongyong: { name: "通用", bg: ["#536372", "#263443"], fog: "#354657", fogD: [16, 44], floor: "#334452", floorRough: 0.35, floorMetal: 0.6,
     ring: null, rim1: "#5fd1ff", rim2: "#ff9b54", key: 2.2, env: 0.8, bloom: [0.55, 0.5, 0.8], caseColor: "#1a1c20", caseGlass: "#cfe6ff", accent: "#5fd1ff", particles: null, exposure: 1.0 },
 };
 export const QUALITY = {
@@ -211,7 +212,7 @@ function makePSU(T) {
   const grill = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), M.tex(grillTex("#1d2026", "#050607"), { metalness: 0.7, roughness: 0.35, transparent: true }));
   grill.rotation.x = -Math.PI / 2; grill.position.y = H / 2 + 0.002; g.add(grill);
   const fan = makeFan(1.0, { frame: "#111", blade: "#1b1d22", ring: false, blades: 9 }); fan.rotation.x = -Math.PI / 2; fan.position.y = H / 2 - 0.13; fan.scale.setScalar(0.95); g.add(fan);
-  const side = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.5), new THREE.MeshBasicMaterial({ map: labelTex("1000W", "80 PLUS PLATINUM", "#e5ebf5", "rgba(0,0,0,0)", 1024, 300), transparent: true }));
+  const side = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.5), new THREE.MeshBasicMaterial({ map: labelTex("1000W", "80 PLUS PLATINUM", T.caseColor === "#e1e8f0" ? "#384b61" : "#e5ebf5", "rgba(0,0,0,0)", 1024, 300), transparent: true }));
   side.position.set(0, 0.05, D / 2 + 0.002); g.add(side);
   const strip = box(W * 0.9, 0.025, 0.02, M.glow(T.accent, 3)); strip.position.set(0, -H * 0.35, D / 2 + 0.01); g.add(strip);
   const back = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.7), M.tex(grillTex("#16181c", "#000"), { metalness: 0.6 })); back.position.set(0, 0, -D / 2 - 0.002); back.rotation.y = Math.PI; g.add(back);
@@ -225,7 +226,7 @@ function makeAIO(T) {
   const endA = box(0.18, H * 1.04, D * 1.2, M.paint("#1a1d22", 0.35), 0.03); endA.position.x = -L / 2 - 0.08; g.add(endA);
   const endB = endA.clone(); endB.position.x = L / 2 + 0.08; g.add(endB);
   const fans = [];
-  for (let i = 0; i < 3; i++) { const f = makeFan(1.12, { frame: "#121418", blade: T.caseColor === "#eef0f3" ? "#dfe5ee" : "#3b4352", rgb: T.accent, blades: 9, ring: true }); f.position.set((i - 1) * 1.18, 0, -D / 2 - 0.14); f.rotation.y = Math.PI; g.add(f); fans.push(f); }
+  for (let i = 0; i < 3; i++) { const f = makeFan(1.12, { frame: "#121418", blade: T.caseColor === "#e1e8f0" ? "#dfe5ee" : "#3b4352", rgb: T.accent, blades: 9, ring: true }); f.position.set((i - 1) * 1.18, 0, -D / 2 - 0.14); f.rotation.y = Math.PI; g.add(f); fans.push(f); }
   // 水泵
   const pump = new THREE.Group();
   const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.32, 64), M.paint("#16181d", 0.35, { clearcoat: 1 })); cyl.rotation.x = Math.PI / 2; pump.add(cyl);
@@ -259,7 +260,7 @@ function makeCase(T) {
   const back = box(L, H, 0.04, M.paint(T.caseColor, 0.7, { clearcoat: 0.2, envMapIntensity: 0.35 })); back.position.z = -D / 2 + 0.02; g.add(back);
   const holes = new THREE.Mesh(new THREE.PlaneGeometry(L * 0.9, H * 0.9), M.tex(grillTex(T.caseColor, "rgba(0,0,0,.55)"), { transparent: true, roughness: 0.5 })); holes.position.z = -D / 2 + 0.045; g.add(holes);
   const shroud = box(L, 1.0, D, M.paint(T.caseColor, 0.45), 0.03); shroud.position.y = -H / 2 + 0.5; g.add(shroud);
-  const sLogo = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.32), new THREE.MeshBasicMaterial({ map: labelTex("PRM", "PERFORMANCE", T.caseColor === "#eef0f3" ? "#3a4252" : "#dfe8f5", "rgba(0,0,0,0)", 1024, 240), transparent: true }));
+  const sLogo = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.32), new THREE.MeshBasicMaterial({ map: labelTex("PRM", "PERFORMANCE", T.caseColor === "#e1e8f0" ? "#3a4252" : "#dfe8f5", "rgba(0,0,0,0)", 1024, 240), transparent: true }));
   sLogo.position.set(-L * 0.25, -H / 2 + 0.5, D / 2 + 0.002); g.add(sLogo);
   const top = box(L, 0.05, D, M.tex(grillTex(T.caseColor, "#000"), { transparent: true, opacity: 0.9, metalness: 0.4 })); top.position.y = H / 2 + 0.03; g.add(top);
   const glow = box(L * 0.96, 0.03, 0.03, M.glow(T.accent, 2.6)); glow.position.set(0, H / 2 - 0.06, D / 2 - 0.05); g.add(glow);
@@ -298,7 +299,7 @@ function makeTubes(T) {
 
 function makeFanArray(T) {
   const g = new THREE.Group(), fans = [];
-  for (let i = 0; i < 3; i++) { const f = makeFan(1.25, { frame: T.caseColor === "#eef0f3" ? "#e8eaee" : "#121418", blade: T.caseColor === "#eef0f3" ? "#dfe5ee" : "#3b4352", rgb: T.accent, blades: 9, ring: true }); f.position.y = (i - 1) * 1.38; fans.push(f); g.add(f); }
+  for (let i = 0; i < 3; i++) { const f = makeFan(1.25, { frame: T.caseColor === "#e1e8f0" ? "#e8eaee" : "#121418", blade: T.caseColor === "#e1e8f0" ? "#dfe5ee" : "#3b4352", rgb: T.accent, blades: 9, ring: true }); f.position.y = (i - 1) * 1.38; fans.push(f); g.add(f); }
   g.userData.fans = fans; g.userData.rgbMats = fans.map((f) => f.userData.rgb); return g;
 }
 
@@ -433,16 +434,16 @@ function makeOffice() {
 
 // ------------------------------------------------------------------ 主场景
 export function create(container, opts = {}) {
-  const st = { theme: opts.theme || "huanlan", quality: opts.quality || "balance", active: false, hover: null, sel: null,
+  const st = { theme: opts.theme || "huanlan", quality: opts.quality || "balance", active: false, realtime: !!opts.realtime, hover: null, sel: null,
     exploded: true, explodeT: 1, lastInput: performance.now(), tweens: [], data: null, onPick: opts.onPick || (() => {}), onHover: opts.onHover || (() => {}),
     onFrame: opts.onFrame || (() => {}), onReady: opts.onReady || (() => {}), raf: 0, lastT: 0, lastRender: 0, needs: true, autoRotate: true, ok: true,
     ready: false, backend: "", dyn: 1, raw: [], maxFps: opts.maxFps || 0, adaptive: opts.adaptive !== false, ft: [], hz: 60, fps: 0 };
   let renderer;
   try { renderer = new THREE.WebGPURenderer({ antialias: false, alpha: false, powerPreference: "high-performance", forceWebGL: !!opts.forceWebGL }); }
-  catch (e) { st.ok = false; container.innerHTML = '<div class="hs3d-nogl">当前显卡或驱动不支持 WebGL，无法显示 3D 场景</div>'; return { ok: false, setActive() {}, setTheme() {}, setQuality() {}, setData() {}, resize() {}, select() {}, back() {}, toggleExplode() {}, dispose() {} }; }
+  catch (e) { st.ok = false; container.innerHTML = '<div class="hs3d-nogl">当前显卡或驱动不支持 WebGL，无法显示 3D 场景</div>'; return { ok: false, setRealtime() {}, setActive() {}, setTheme() {}, setQuality() {}, setData() {}, resize() {}, select() {}, back() {}, toggleExplode() {}, dispose() {} }; }
   renderer.onDeviceLost = (info) => { console.warn("WebGPU device lost", info && info.message); st.ok = false; st.active = false; (opts.onLost || (() => {}))(info); };
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.NeutralToneMapping;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.enabled = st.realtime; renderer.shadowMap.type = THREE.PCFShadowMap;
   container.appendChild(renderer.domElement); renderer.domElement.className = "hs3d-canvas";
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(32, 16 / 9, 0.1, 120);
@@ -482,10 +483,10 @@ export function create(container, opts = {}) {
     if (mirror) { mirror.target.removeFromParent(); mirror.dispose && mirror.dispose(); mirror = null; }
     const host = off ? (office && office.userData.deskTop) : gloss;
     [gloss, office && office.userData.deskTop].forEach((m) => { if (m && m.material.emissiveNode) { m.material.emissiveNode = null; m.material.needsUpdate = true; } });
-    if (!Q.refl || !host) return;
+    if (!st.realtime || !Q.refl || !host) return;
     mirror = reflector({ resolutionScale: Q.refl, bounces: false });
     mirror.target.rotation.x = -Math.PI / 2; mirror.target.position.set(0, off ? 0.004 : 0.2415, 0); stage.add(mirror.target);
-    reflK.value = off ? 0.11 : (st.theme === "jianbai" ? 0.3 : 0.5);
+    reflK.value = off ? 0.07 : (st.theme === "jianbai" ? 0.12 : 0.18);
     host.material.emissiveNode = mirror.rgb.mul(reflK); host.material.needsUpdate = true;
   }
   const ringMats = []; const rings = new THREE.Group(); stage.add(rings);
@@ -495,15 +496,81 @@ export function create(container, opts = {}) {
   for (let i = 0; i < pN; i++) { pPos[i * 3] = (r0() - 0.5) * 30; pPos[i * 3 + 1] = r0() * 12; pPos[i * 3 + 2] = (r0() - 0.5) * 30 - 4; }
   pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
   const pMat = new THREE.PointsMaterial({ color: "#7cc4ff", size: 0.05, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending });
-  const points = new THREE.Points(pGeo, pMat); scene.add(points);
+  const points = new THREE.Points(pGeo, pMat); points.visible = st.realtime; scene.add(points);
 
   // 部件：exploded = 拆解展示位置；assembled = 装进机箱的位置
   const rig = new THREE.Group(); scene.add(rig);
   const parts = {};
   function addPart(key, obj, ex, as) { obj.userData.hw = key; obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.userData.hw = key; } });
-    const holder = new THREE.Group(); holder.add(obj); holder.userData = { hw: key, ex, as, lift: 0, liftT: 0, dim: 0, dimT: 0 }; rig.add(holder); parts[key] = holder; return holder; }
+    const holder = new THREE.Group(); holder.add(obj); holder.userData = { hw: key, ex, as, lift: 0, liftT: 0, liftV: 0, dim: 0, dimT: 0 }; rig.add(holder); parts[key] = holder; return holder; }
   const P = (x, y, z, rx = 0, ry = 0, rz = 0, s = 1) => ({ p: new THREE.Vector3(x, y, z), r: new THREE.Euler(rx, ry, rz), s });
+  // Adjust the actual model materials for each component. Keep labels and glass intact.
+  const componentColors = {
+    cpu: "#dfad59", gpu: "#459fbe", memory: "#9a84d0", board: "#438e86",
+    disk: "#d28958", cooling: "#69adce", pump: "#69adce", fan: "#718dbd",
+    psu: "#c59655", case: "#607e9e", tubes: "#69adce"
+  };
+  function finishModel(key, holder, T) {
+    const white = st.theme === "jianbai";
+    const tint = new THREE.Color(componentColors[key] || "#7298b5");
+    if (st.theme === "rouhe") tint.lerp(new THREE.Color("#e8a36c"), 0.28);
+    if (st.theme === "tongyong") tint.lerp(new THREE.Color("#78b7aa"), 0.22);
+    const edgeMat = new THREE.LineBasicMaterial({ color: white ? "#657c95" : "#9bb7d2", transparent: true, opacity: white ? 0.58 : 0.34, depthWrite: false });
+    const textures = new Set(), meshes = [];
+    holder.traverse((o) => { if (o.isMesh) meshes.push(o); });
+    for (const o of meshes) {
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        if (!m || !m.color || m.isMeshBasicMaterial || (m.transparent && !m.map)) continue;
+        if (m.emissive && m.emissive.getHex() !== 0) {
+          if (white) m.emissive.set("#b9d6ef");
+          continue;
+        }
+        const luminance = 0.2126 * m.color.r + 0.7152 * m.color.g + 0.0722 * m.color.b;
+        if (white) {
+          m.color.lerp(new THREE.Color("#e4ebf3"), luminance < 0.22 ? 0.90 : 0.72);
+          if (m.map && m.map.userData.canvas && !textures.has(m.map)) {
+            const canvas = m.map.userData.canvas, ctx = canvas.getContext("2d");
+            const img = ctx.getImageData(0, 0, canvas.width, canvas.height), d = img.data;
+            for (let i = 0; i < d.length; i += 4) {
+              const y = (d[i] * 0.2126 + d[i+1] * 0.7152 + d[i+2] * 0.0722) / 255;
+              d[i] = 166 + 82 * y; d[i+1] = 179 + 70 * y; d[i+2] = 192 + 62 * y;
+            }
+            ctx.putImageData(img, 0, 0); m.map.needsUpdate = true; textures.add(m.map);
+            m.color.set("#ffffff");
+          }
+        } else {
+          m.color.lerp(tint, luminance < 0.12 ? 0.56 : 0.28);
+          m.color.lerp(new THREE.Color("#b8c9dc"), 0.14);
+          if (m.map && m.map.userData.canvas && !textures.has(m.map)) {
+            const canvas = m.map.userData.canvas, ctx = canvas.getContext("2d");
+            const img = ctx.getImageData(0, 0, canvas.width, canvas.height), d = img.data;
+            const hex = parseInt((componentColors[key] || "#7298b5").slice(1), 16);
+            const rgb = [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
+            for (let i = 0; i < d.length; i += 4) {
+              for (let c = 0; c < 3; c++) d[i+c] = Math.min(255, 24 + d[i+c] * 0.72 + rgb[c] * 0.18);
+            }
+            ctx.putImageData(img, 0, 0); m.map.needsUpdate = true; textures.add(m.map);
+            m.color.set("#ffffff");
+          }
+        }
+        m.metalness = Math.min(m.metalness || 0, 0.34);
+        m.roughness = Math.max(m.roughness || 0, 0.32);
+      }
+      if (!o.geometry || mats.some((m) => !m || m.transparent) || o.geometry.type === "PlaneGeometry") continue;
+      o.geometry.computeBoundingBox();
+      const size = o.geometry.boundingBox.getSize(new THREE.Vector3());
+      if (Math.max(size.x, size.y, size.z) < 0.48) continue;
+      const edges = new THREE.EdgesGeometry(o.geometry, 38);
+      const lines = new THREE.LineSegments(edges, edgeMat);
+      lines.userData.prmEdge = true;
+      o.add(lines);
+    }
+  }
   function build() {
+    const edgeMaterials = new Set();
+    rig.traverse((o) => { if (o.userData.prmEdge) { o.geometry.dispose(); edgeMaterials.add(o.material); } });
+    edgeMaterials.forEach((m) => m.dispose());
     rig.clear(); for (const k in parts) delete parts[k];
     const T = THEMES[st.theme];
     const C = P(2.2, 2.75, -1.6, 0, -0.42, 0);            // 机箱位置（两种状态相同）
@@ -523,10 +590,10 @@ export function create(container, opts = {}) {
     addPart("fan", makeFanArray(T), P(4.95, 2.85, 0.6, 0, -0.9, 0), inCase(1.92, 0.35, 0, 0, Math.PI / 2, 0));
     addPart("psu", makePSU(T), P(3.0, 0.68, 2.6, 0, -0.55, 0), inCase(1.2, -1.85, 0, 0, 0, 0));
     // 管子（只在拆解状态显示，连接水泵和冷排）
-    for (const k in parts) applyPose(parts[k], st.explodeT);
+    for (const k in parts) { finishModel(k, parts[k], T); applyPose(parts[k], st.explodeT); }
     st.fans = []; st.rgb = [];
     for (const k in parts) { const o = parts[k].children[0]; (o.userData.fans || []).forEach((f) => st.fans.push({ f, k })); (o.userData.rgbMats || []).forEach((m) => m && st.rgb.push(m)); }
-    applyThemeLights(); applyData(); kick();
+    applyThemeLights(); applyData(); updateOutline(); kick();
   }
   const ak = (p) => (parts[p] && parts[p].userData.alias) || p;      // 附属件（水泵、水管）归到主部件
   const group = (k) => Object.keys(parts).filter((p) => ak(p) === k && parts[p].scale.x > 0.05).map((p) => parts[p]);
@@ -541,22 +608,46 @@ export function create(container, opts = {}) {
     const T = THEMES[st.theme];
     scene.background = bgTex(T.bg[0], T.bg[1]); scene.fog = new THREE.Fog(T.fog, T.fogD[0], T.fogD[1]);
     floorMat.color.set(T.fog); floorMat.roughness = 0.85; floorMat.metalness = 0.1;
-    disc.material.color.set(st.theme === "jianbai" ? "#f2f4f7" : "#0e1220"); disc.material.metalness = st.theme === "jianbai" ? 0.2 : 0.9;
-    gloss.material.color.set(st.theme === "jianbai" ? "#f4f5f7" : T.floor); floorMat.envMapIntensity = st.theme === "jianbai" ? 0.8 : 0.22; disc.material.envMapIntensity = st.theme === "jianbai" ? 0.8 : 0.35;
+    disc.material.color.set(st.theme === "jianbai" ? "#c6d2df" : "#354862"); disc.material.metalness = st.theme === "jianbai" ? 0.15 : 0.9;
+    gloss.material.color.set(st.theme === "jianbai" ? "#d1dce8" : T.floor); floorMat.envMapIntensity = st.theme === "jianbai" ? 0.32 : 0.22; disc.material.envMapIntensity = st.theme === "jianbai" ? 0.36 : 0.35;
     setupMirror();
     rings.visible = !!T.ring; ringMats.forEach((m) => m.emissive.set(T.ring || "#000"));
-    rim1.color.set(T.rim1); rim2.color.set(T.rim2); key.intensity = T.key; scene.environmentIntensity = T.env;
+    rim1.color.set(T.rim1); rim2.color.set(T.rim2); key.intensity = T.key * 1.2; scene.environmentIntensity = T.env;
     key.position.set(...(T.keyPos || [5, 11, 7])); key.color.set(T.keyColor || "#ffffff");
     if (T.office) { rim1.position.set(-9, 9, -9); rim1.intensity = 40; rim2.position.set(11, 10, -10); rim2.intensity = 18; } else { rim1.position.set(-8, 7, -6); rim1.intensity = 60; rim2.position.set(8, 5, -7); rim2.intensity = 50; }
     const off = !!T.office;
-    if (off && !office) { office = makeOffice(); scene.add(office); }
+    if (off && !office) {
+      office = makeOffice();
+      office.traverse((o) => {
+        if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
+        const m = o.material;
+        if (!m.color || m.isMeshBasicMaterial || m.transparent || (m.emissive && m.emissive.getHex())) return;
+        m.color.lerp(new THREE.Color("#b8a290"), 0.22);
+        m.metalness = Math.min(m.metalness || 0, 0.3);
+      });
+      scene.add(office);
+    }
     if (office) office.visible = off;
     [floor, disc, gloss].forEach((m) => (m.visible = !off));
-    if (off) { scene.background = new THREE.Color(T.fog); fill.intensity = 14; fill.color.set("#ffcfa8"); } else { fill.intensity = 8; fill.color.set("#ffffff"); }
-    hemi.intensity = st.theme === "jianbai" ? 1.0 : (T.office ? 0.55 : 0.35); hemi.color.set(T.office ? "#ffd2b0" : "#cfe3ff"); hemi.groundColor.set(st.theme === "jianbai" ? "#c9ced6" : (T.office ? "#2a1c14" : "#0b0f18"));
-    points.visible = !!T.particles; if (T.particles) pMat.color.set(T.particles);
-    renderer.toneMappingExposure = T.exposure;
-    if (bloom) { bloom.strength.value = T.bloom[0] > 0.2 ? T.bloom[0] : 0; bloom.radius.value = T.bloom[1]; bloom.threshold.value = T.bloom[2]; }
+    if (off) { scene.background = bgTex(T.bg[0], T.bg[1]); fill.intensity = 20; fill.color.set("#ffe2c9"); } else { fill.intensity = 8; fill.color.set("#ffffff"); }
+    hemi.intensity = st.theme === "jianbai" ? 1.25 : (T.office ? 1.4 : 1.05); hemi.color.set(T.office ? "#ffd2b0" : "#cfe3ff"); hemi.groundColor.set(st.theme === "jianbai" ? "#c9ced6" : (T.office ? "#2a1c14" : "#0b0f18"));
+    points.visible = st.realtime && !!T.particles; if (T.particles) pMat.color.set(T.particles);
+    // Estimate overlapping illumination at the scene center. Point and spot
+    // lights use inverse-square attenuation. Normalize the combined budget.
+    const center = new THREE.Vector3(0, 2.8, 0);
+    const contribution = (light) => light.intensity / Math.max(16, light.position.distanceToSquared(center));
+    const direct = key.intensity + hemi.intensity * 0.55 +
+      contribution(rim1) + contribution(rim2) + contribution(fill);
+    const budget = st.realtime ? 3.4 : 3.8;
+    const gain = Math.min(1, budget / Math.max(direct, 0.001));
+    [key, hemi, rim1, rim2, fill].forEach((light) => { light.intensity *= gain; });
+    scene.environmentIntensity = Math.min(T.env, st.realtime ? 0.48 : 0);
+    renderer.toneMappingExposure = Math.min(0.90, T.exposure * gain);
+    if (bloom) {
+      bloom.strength.value = Math.min(0.22, T.bloom[0] * gain * 0.3);
+      bloom.radius.value = Math.min(0.4, T.bloom[1]);
+      bloom.threshold.value = Math.max(1.15, T.bloom[2]);
+    }
     edgeColor.value.set(T.accent);
   }
 
@@ -569,6 +660,7 @@ export function create(container, opts = {}) {
     key.shadow.mapSize.set(Q.shadow, Q.shadow); if (key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null; }
     if (pipeline) { pipeline.dispose(); pipeline = null; }
     outline = null; bloom = null;
+    if (!st.realtime) { applyThemeLights(); updateOutline(); kick(); return; }
     if (Q.bloom || Q.outline || Q.samples) {
       const scenePass = pass(scene, camera, { samples: Q.samples });
       const col = scenePass.getTextureNode("output");
@@ -587,8 +679,10 @@ export function create(container, opts = {}) {
   }
   const ro = new ResizeObserver(resize); ro.observe(container);
 
-  // 交互：悬停 / 单击
+  // 交互：悬停 / 单击（6.9.3+：鼠标在部件上停留 ≥0.4s 才触发高光 3D 浮起，减少误触与抖动，提升流畅感）
   const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(); let pending = null;
+  const HOVER_DWELL_MS = 400;
+  let hoverCandidate = null, hoverTimer = 0, hoverArmed = null;
   function pick(ev) {
     const r = renderer.domElement.getBoundingClientRect(); mouse.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(mouse, camera);
@@ -596,26 +690,104 @@ export function create(container, opts = {}) {
     for (const h of hits) { let k = h.object.userData.hw; if (!k) continue; if (k === "case" && h.object === parts.case.children[0].userData.glass) continue; return ak(k); }
     return null;
   }
-  renderer.domElement.addEventListener("pointermove", (ev) => { pending = ev; st.lastInput = performance.now(); kick(); });
-  renderer.domElement.addEventListener("pointerleave", () => { pending = null; setHover(null); });
   let downAt = null;
-  renderer.domElement.addEventListener("pointerdown", (ev) => { downAt = [ev.clientX, ev.clientY]; });
+  function clearDwell() {
+    pending = null; hoverCandidate = null; hoverArmed = null; hoverTimer = 0;
+    setHover(null);
+  }
+  function endDrag() {
+    const wasDragging = st.dragging;
+    downAt = null; st.dragging = false;
+    if (wasDragging) { syncLiftTargets(); updateOutline(); kick(); }
+    return wasDragging;
+  }
+  renderer.domElement.addEventListener("pointermove", (ev) => {
+    st.lastInput = performance.now();
+    if (downAt && Math.hypot(ev.clientX - downAt[0], ev.clientY - downAt[1]) > 5) {
+      if (!st.dragging) {
+        st.dragging = true; clearDwell(); syncLiftTargets(); updateOutline();
+        renderer.domElement.style.cursor = "grabbing";
+      }
+    }
+    if (!st.dragging) pending = ev;
+    kick();
+  });
+  renderer.domElement.addEventListener("pointerleave", () => { clearDwell(); });
+  renderer.domElement.addEventListener("pointerdown", (ev) => {
+    if (ev.button === 0 || ev.pointerType === "touch") downAt = [ev.clientX, ev.clientY];
+  });
+  renderer.domElement.addEventListener("pointercancel", () => { endDrag(); clearDwell(); });
+  renderer.domElement.addEventListener("lostpointercapture", () => { if (downAt) { endDrag(); clearDwell(); } });
   renderer.domElement.addEventListener("pointerup", (ev) => {
-    if (!downAt || Math.hypot(ev.clientX - downAt[0], ev.clientY - downAt[1]) > 5) return; downAt = null;
+    if (!downAt) return;
+    const moved = st.dragging || Math.hypot(ev.clientX - downAt[0], ev.clientY - downAt[1]) > 5;
+    endDrag();
+    if (moved) { pending = ev; kick(); return; }
     const k = pick(ev); if (k) select(k); else if (st.sel) back();
   });
+  function syncLiftTargets() {
+    const active = st.dragging ? null : (st.sel || st.hover);
+    for (const p in parts) parts[p].userData.liftT = ak(p) === active ? 1 : 0;
+  }
   function setHover(k) {
+    if (st.dragging && k) return;
     if (st.hover === k) return; st.hover = k; renderer.domElement.style.cursor = k ? "pointer" : "grab";
-    for (const p in parts) { const hk = ak(p); parts[p].userData.liftT = hk === k || hk === st.sel ? 1 : 0; }
+    syncLiftTargets();
     st.lastInput = performance.now(); updateOutline(); st.onHover(k); kick();
   }
-  function updateOutline() { if (!outline) return; const ks = [st.hover, st.sel].filter(Boolean); const objs = []; ks.forEach((k) => objs.push(...group(k))); outline.selectedObjects = objs; }
+  // 在渲染循环里调用：根据候选目标与停留时间决定是否真正高光浮起
+  function processHoverDwell(now, candidate) {
+    if (candidate !== hoverCandidate) {
+      hoverCandidate = candidate;
+      hoverTimer = now;
+      hoverArmed = null;
+      // 离开部件立即取消高光；进入新部件需重新计时
+      if (!candidate && st.hover) setHover(null);
+      return;
+    }
+    if (candidate && hoverArmed !== candidate && (now - hoverTimer) >= HOVER_DWELL_MS) {
+      hoverArmed = candidate;
+      setHover(candidate);
+    }
+  }
+  function updateOutline() {
+    // Static mode uses material emission for selection without a post-processing pass.
+    for (const p in parts) {
+      const h = parts[p], lit = !st.dragging && !st.realtime && (ak(p) === st.sel || ak(p) === st.hover);
+      h.traverse((o) => {
+        if (!o.isMesh || !o.material) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        if (lit && !o.userData.hiMats) {
+          const clones = mats.map((m) => {
+            if (!m.emissive) return m;
+            const c = m.clone();
+            c.userData.hiBase = c.emissive.getHex();
+            c.userData.hiIntensity = c.emissiveIntensity;
+            return c;
+          });
+          o.userData.hiMats = clones;
+          o.material = Array.isArray(o.material) ? clones : clones[0];
+        }
+        if (o.userData.hiMats) o.userData.hiMats.forEach((m) => {
+          if (m.userData.hiBase == null) return;
+          m.emissive.setHex(lit ? 0x17659b : m.userData.hiBase);
+          m.emissiveIntensity = lit ? 0.8 : m.userData.hiIntensity;
+        });
+      });
+    }
+    if (!outline) return;
+    const objs = []; (st.dragging ? [] : [st.hover, st.sel]).filter(Boolean).forEach((k) => objs.push(...group(k)));
+    outline.selectedObjects = objs;
+  }
   function tweenCam(pos, target, dur = 1.1) {
     const p0 = camera.position.clone(), t0 = controls.target.clone(), start = performance.now();
     st.tweens = [{ step(now) { const t = clamp((now - start) / (dur * 1000), 0, 1), e = ease(t); camera.position.lerpVectors(p0, pos, e); controls.target.lerpVectors(t0, target, e); return t >= 1; } }];
     kick();
   }
   function select(k) {
+    if (!parts[k]) return;
+    k = ak(k);
+    if (st.sel === k) return;
     st.sel = k; st.autoRotate = false; st.lastInput = performance.now();
     const objs = group(k);
     const b = new THREE.Box3(); objs.forEach((o) => b.expandByObject(o)); const c = b.getCenter(new THREE.Vector3()); const r = b.getSize(new THREE.Vector3()).length() / 2;
@@ -624,12 +796,14 @@ export function create(container, opts = {}) {
     // 卡片在右侧：目标点稍微向右偏移，让部件落在画面左中
     const right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
     tweenCam(c.clone().addScaledVector(dir, dist).addScaledVector(right, -r * 0.55), c.clone().addScaledVector(right, -r * 0.55));
-    for (const p in parts) { const hk = ak(p); parts[p].userData.dimT = hk === k ? 0 : 1; parts[p].userData.liftT = hk === k ? 1 : 0; }
+    for (const p in parts) { const hk = ak(p); parts[p].userData.dimT = hk === k ? 0 : 1; }
+    syncLiftTargets();
     updateOutline(); st.onPick(k); kick();
   }
   function back() {
     st.sel = null; st.lastInput = performance.now(); tweenCam(homeView().pos.clone(), homeView().target.clone());
-    for (const p in parts) { parts[p].userData.dimT = 0; parts[p].userData.liftT = 0; }
+    for (const p in parts) parts[p].userData.dimT = 0;
+    syncLiftTargets();
     updateOutline(); st.onPick(null); kick();
   }
   const ASM = { pos: new THREE.Vector3(3.4, 5.4, 12.6), target: new THREE.Vector3(2.0, 2.75, -1.4) };   // 组装后：镜头对准机箱
@@ -662,7 +836,8 @@ export function create(container, opts = {}) {
 
   // 渲染循环（按需）
   function kick() { st.needs = true; if (!st.raf && st.active && !document.hidden) st.raf = requestAnimationFrame(loop); }
-  function busy(now) { return st.tweens.length || now - st.lastInput < 2500 || Math.abs((st.exploded ? 1 : 0) - st.explodeT) > 0.001 ||
+  function busy(now) { return st.tweens.length || (st.realtime && now - st.lastInput < 2500) ||
+    (hoverCandidate && hoverArmed !== hoverCandidate) || Math.abs((st.exploded ? 1 : 0) - st.explodeT) > 0.001 ||
     Object.values(parts).some((h) => Math.abs(h.userData.lift - h.userData.liftT * 0.32) > 0.002 || Math.abs(h.userData.dim - h.userData.dimT) > 0.01); }
   // 自适应分辨率：操作中按最近 40 帧的平均帧间隔调整像素倍率（0.6～1.0 倍），帧率跟不上显示器刷新率时先降分辨率保流畅
   function adapt(gap) {
@@ -677,27 +852,41 @@ export function create(container, opts = {}) {
   function loop(now) {
     st.raf = 0; if (!st.active || document.hidden || !st.ready) return;
     const dt = Math.min(0.25, (now - (st.lastT || now)) / 1000); st.lastT = now;
-    if (pending) { const ev = pending; pending = null; setHover(pick(ev)); }
+    if (pending) { const ev = pending; pending = null; processHoverDwell(now, pick(ev)); }
+    else if (hoverCandidate && hoverArmed !== hoverCandidate) processHoverDwell(now, hoverCandidate);
     const isBusy = busy(now), Q = QUALITY[st.quality];
-    const idleFps = now - st.lastInput > 60000 ? 0 : Q.idleFps, minGap = isBusy ? (st.maxFps ? 1000 / st.maxFps : 0) : (idleFps ? 1000 / idleFps : Infinity);
+    const idleFps = !st.realtime || now - st.lastInput > 60000 ? 0 : Q.idleFps, minGap = isBusy ? (st.maxFps ? 1000 / st.maxFps : 0) : (idleFps ? 1000 / idleFps : Infinity);
     st.raw.push(dt * 1000); if (st.raw.length > 90) st.raw.shift();
     if (!st.needs && !isBusy && idleFps === 0) return;          // 节能：静止后完全停止
     if (now - st.lastRender >= minGap - 1 || st.needs) {
       const step = isBusy ? dt : Math.max(dt, (now - st.lastRender) / 1000);
       st.tweens = st.tweens.filter((t) => !t.step(now));
       st.explodeT = clamp(st.explodeT + (st.exploded ? 1 : -1) * step * 1.1, 0, 1);
-      if (st.autoRotate && !st.sel && now - st.lastInput > 8000 && idleFps) controls.autoRotate = true; else controls.autoRotate = false;
+      if (st.realtime && st.autoRotate && !st.sel && now - st.lastInput > 8000 && idleFps) controls.autoRotate = true; else controls.autoRotate = false;
       controls.update(Math.min(step, 0.1));
       for (const k in parts) {
-        const u = parts[k].userData; u.lift = lerp(u.lift, u.liftT * 0.32, 1 - Math.pow(0.0015, step)); u.dim = lerp(u.dim, u.dimT, 1 - Math.pow(0.002, step));
+        const u = parts[k].userData;
+        // Exact critically damped spring solution for a constant target.
+        // Stable for long frames and after an idle interval.
+        const target = u.liftT * 0.32, omega = 17;
+        const elapsed = Math.max(0, step);
+        const displacement = u.lift - target;
+        const velocityTerm = u.liftV + omega * displacement;
+        const decay = Math.exp(-omega * elapsed);
+        u.lift = target + (displacement + velocityTerm * elapsed) * decay;
+        u.liftV = (u.liftV - omega * velocityTerm * elapsed) * decay;
+        if (Math.abs(target - u.lift) < 0.0008 && Math.abs(u.liftV) < 0.004) {
+          u.lift = target; u.liftV = 0;
+        }
+        u.dim = lerp(u.dim, u.dimT, 1 - Math.pow(0.002, step));
         applyPose(parts[k], st.explodeT);
         const op = 1 - u.dim * 0.82;
         if (u._op !== op) { u._op = op; parts[k].traverse((o) => { if (o.isMesh && o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { if (m.userData.baseOp == null) { m.userData.baseOp = m.opacity; m.userData.baseTr = m.transparent; } m.opacity = m.userData.baseOp * op; const tr = op < 0.999 || m.userData.baseTr, dw = op > 0.6 && !m.userData.baseTr; if (m.transparent !== tr || m.depthWrite !== dw) { m.transparent = tr; m.depthWrite = dw; m.needsUpdate = true; } }); } }); }
       }
-      if (idleFps || isBusy) for (const { f, k } of st.fans) f.userData.rotor.rotation.z -= ((st.fanRate && st.fanRate[k]) || 900) / 60 * TAU * step * 0.12;
-      points.rotation.y += step * 0.01;
+      if (st.realtime && (idleFps || isBusy)) for (const { f, k } of st.fans) f.userData.rotor.rotation.z -= ((st.fanRate && st.fanRate[k]) || 900) / 60 * TAU * step * 0.12;
+      if (st.realtime) points.rotation.y += step * 0.01;
       if (pipeline) pipeline.render(); else renderer.render(scene, camera);
-      if (isBusy && st.lastRender) adapt(now - st.lastRender);
+      if (st.realtime && isBusy && st.lastRender) adapt(now - st.lastRender);
       st.onFrame(); st.lastRender = now; st.needs = false;
     }
     if (isBusy || idleFps) st.raf = requestAnimationFrame(loop);
@@ -714,13 +903,28 @@ export function create(container, opts = {}) {
   st.exploded = THEMES[st.theme].start !== "asm"; st.explodeT = st.exploded ? 1 : 0;
   { const h = homeView(); camera.position.copy(h.pos); controls.target.copy(h.target); controls.update(); }
   // WebGPURenderer 需要异步初始化（选择 WebGPU 或 WebGL2 后端），完成后再建环境贴图、后处理和场景
+  let environment = null, environmentGenerator = null, environmentRoom = null;
+  function syncRealtime() {
+    renderer.shadowMap.enabled = st.realtime;
+    renderer.shadowMap.needsUpdate = true;
+    points.visible = st.realtime;
+    if (st.realtime && st.ready && !environment) {
+      environmentGenerator = new THREE.PMREMGenerator(renderer);
+      environmentRoom = new RoomEnvironment();
+      environment = environmentGenerator.fromScene(environmentRoom, 0.04);
+    }
+    scene.environment = st.realtime && environment ? environment.texture : null;
+    if (st.ready) { setupPost(); kick(); }
+  }
   renderer.init().then(() => {
     st.backend = renderer.backend && renderer.backend.isWebGPUBackend ? "WebGPU" : "WebGL2";
-    const pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    setupPost(); build(); resize(); st.ready = true; st.onReady(st.backend); kick();
+    st.ready = true; syncRealtime();
+    build(); updateOutline(); resize(); st.onReady(st.backend); kick();
   }).catch((e) => { st.ok = false; console.error(e); if (!opts.forceWebGL && opts.onLost) return opts.onLost(e); container.innerHTML = '<div class="hs3d-nogl">当前显卡或驱动不支持 WebGPU / WebGL2，无法显示 3D 场景</div>'; });
   return {
     ok: true, THREE, scene, camera, renderer,
+    setRealtime(v) { if (!!v === st.realtime) return; st.realtime = !!v; st.lastT = 0; st.lastRender = 0; controls.autoRotate = false; syncRealtime(); },
+    get realtime() { return st.realtime; },
     setActive(v) { v = !!v; if (v === st.active) return; st.active = v; if (v) st.lastInput = performance.now(); if (v) { resize(); kick(); } else if (st.raf) { cancelAnimationFrame(st.raf); st.raf = 0; } },
     setTheme(k) { if (!THEMES[k] || k === st.theme) return; st.theme = k; st.exploded = THEMES[k].start !== "asm"; build(); if (!st.sel) { const h = homeView(); tweenCam(h.pos.clone(), h.target.clone(), 1.2); } },
     setQuality(q) { if (!QUALITY[q] || q === st.quality) return; st.quality = q; setupPost(); resize(); },
@@ -729,7 +933,29 @@ export function create(container, opts = {}) {
     setMaxFps(n) { st.maxFps = +n || 0; kick(); }, setAdaptive(v) { st.adaptive = !!v; if (!v && st.dyn !== 1) { st.dyn = 1; renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, QUALITY[st.quality].pr)); } },
     get backend() { return st.backend; }, get fps() { return st.fps; }, get hz() { return st.hz; }, get dynScale() { return st.dyn; },
     get selected() { return st.sel; }, get hovered() { return st.hover; }, get exploded() { return st.exploded; },
-    dispose() { ro.disconnect(); if (st.raf) cancelAnimationFrame(st.raf); if (pipeline) pipeline.dispose(); renderer.dispose(); },
+    dispose() {
+      ro.disconnect();
+      if (st.raf) cancelAnimationFrame(st.raf);
+      if (mirror) { mirror.target && mirror.target.removeFromParent(); mirror.dispose && mirror.dispose(); mirror = null; }
+      try {
+        scene.traverse((obj) => {
+          if (obj.geometry && obj.geometry.dispose) obj.geometry.dispose();
+          const mats = obj.material ? (Array.isArray(obj.material) ? obj.material : [obj.material]) : [];
+          mats.forEach((m) => {
+            if (!m) return;
+            for (const k of ["map", "normalMap", "roughnessMap", "metalnessMap", "emissiveMap", "envMap", "aoMap"]) {
+              if (m[k] && m[k].dispose) m[k].dispose();
+            }
+            if (m.dispose) m.dispose();
+          });
+        });
+      } catch (_) {}
+      if (pipeline) pipeline.dispose();
+      if (environment) environment.dispose();
+      if (environmentRoom && environmentRoom.dispose) environmentRoom.dispose();
+      if (environmentGenerator) environmentGenerator.dispose();
+      renderer.dispose();
+    },
   };
 }
 window.HW3D = { create, THEMES, QUALITY };

@@ -1,9 +1,9 @@
-# 电脑资源监视器 PC Resource Monitor Beta 6.9.2
+# 电脑资源监视器 PC Resource Monitor Beta 6.9.5
 
-WebView2 + Python 网页版资源监视器，内置 17 款 UI 皮肤（6.8.8 新增 Glimmer / LiquidG / Plasma / SoftUI，硬件交互皮肤是实时 3D 场景，6.9.2 起用 WebGPU 渲染、自动回退 WebGL2，带四款场景模版）。版本变更见 `更新记录.md`。
+WebView2 + Python 网页版资源监视器，内置 17 款 UI 皮肤（6.8.8 新增 Glimmer / LiquidG / Plasma / SoftUI，硬件交互皮肤是实时 3D 场景，6.9.3 起用 WebGPU 渲染、自动回退 WebGL2，带四款场景模版；中文皮肤顺序为液态玻璃第 1、硬件交互第 2）。版本变更见 `更新记录.md`。
 
 ## 直接运行
-双击 `PC_Resource_Monitor_Beta6.9.2.exe`（需要 Microsoft Edge WebView2 Runtime，Windows 10/11 一般已自带）。
+双击 `PC_Resource_Monitor_Beta6.9.5.exe`（需要 Microsoft Edge WebView2 Runtime，Windows 10/11 一般已自带）。
 WebView2 窗口打不开时，双击 `浏览器模式运行.bat`，改用 Edge 应用窗口显示。
 
 ## 运行源码
@@ -14,9 +14,9 @@ py main.py
 ```
 
 ## 构建 EXE
-- Windows：双击 `build_windows.bat`（标准 PyInstaller 构建），输出 `dist\PC_Resource_Monitor_Beta6.9.2.exe`。
+- Windows：双击 `build_windows_fixed.bat`（标准 PyInstaller 构建），输出 `dist\PC_Resource_Monitor_Beta6.9.5.exe`。
 - GitHub Actions：仓库根目录的 `.github/workflows/build-windows.yml`，在 Windows x64 runner 上用同样的 PyInstaller 参数构建。
-- 其他系统（Linux / macOS）：`python3.13 tools/repack_exe.py --exe 旧版网页版.exe --app 源码目录 --out 新.exe`，以旧版网页版 exe 的启动器和运行库为底重新封装（6.8.6～6.9.2 用 Beta 6.8.2 的启动器和运行库为底）。只替换程序模块和数据文件，新增第三方库时必须改回 Windows 标准构建。
+- 其他系统（Linux / macOS）：`python3.13 tools/repack_exe.py --exe 旧版网页版.exe --app 源码目录 --out 新.exe`，以旧版网页版 exe 的启动器和运行库为底重新封装（6.8.6～6.9.3 用 Beta 6.8.2 的启动器和运行库为底）。只替换程序模块和数据文件，新增第三方库时必须改回 Windows 标准构建。
 
 ## 笔记本 / 迷你主机的风扇转速（6.8.0）
 LHM 读不到风扇时，打开 设置 → 风扇探测（EC），或液态玻璃皮肤风扇卡片上的“风扇探测”，约 2.5 分钟自动找出本机风扇在 EC 里的位置。需要 PawnIO 驱动（以管理员身份运行一次附带的 LibreHardwareMonitor，按提示安装）和一次 UAC 授权。只读取 EC，不写入。
@@ -37,7 +37,7 @@ LHM 读不到风扇时，打开 设置 → 风扇探测（EC），或液态玻�
 3. 在 GitHub Releases 新建 `vx.y.z`，上传 exe 和 `latest.json` 两个附件，**不要勾选 Pre-release**。用户的程序读取 `releases/latest/download/latest.json`。
 
 ## 测试
-双击 `运行测试.bat`，或 `py -m unittest discover -s tests -v`（6.9.2：146 项）。
+双击 `运行测试.bat`，或 `py -m unittest discover -s tests -v`（本次交付环境实测 49 项通过）。
 
 ## 目录
 | 路径 | 内容 |
@@ -51,8 +51,14 @@ LHM 读不到风扇时，打开 设置 → 风扇探测（EC），或液态玻�
 | `LibreHardwareMonitor.zip`、`CPU-Z.zip`、`GPU-Z.exe` | 随包第三方组件（点击“启用”按钮时才调用） |
 | `MPL-2.0.txt`、`THIRD-PARTY-NOTICES.txt` | 第三方许可 |
 
-## 硬件交互 3D 场景（6.8.8 起，6.9.2 改为 WebGPU）
+## 硬件交互 3D 场景（6.8.8 起，6.9.3 改为 WebGPU）
 - `web/hw3d.bundle.js`：three.js r187（`three/webgpu` 构建，WebGPU + WebGL2 后端）+ 场景代码的离线打包文件，第一次切到“13 · 硬件交互”时由 `app.js` 动态加载。
 - `tools/hw3d/src/hw3d.js`：场景源码（建模、材质、灯光、四款场景模版 THEMES、画质三档 QUALITY、交互与按需渲染）。
 - 改了源码后重新打包：`cd tools/hw3d && npm install && npm run build`（`build.mjs` 用 esbuild 把 `three` 指向 `three.webgpu.js`）。
-- 设置项：`hw_tpl`（huanlan / jianbai / rouhe / tongyong）、`hw_quality`（ultra / balance / eco）、6.9.2 新增 `hw_fps`（0 = 跟随显示器，或 240 / 165 / 144 / 120 / 60）、`hw_backend`（auto / webgl）。
+- 设置项：`hw_tpl`（huanlan / jianbai / rouhe / tongyong）、`hw_quality`（ultra / balance / eco）、6.9.3 新增 `hw_fps`（0 = 跟随显示器，或 240 / 165 / 144 / 120 / 60）、`hw_backend`（auto / webgl）。
+
+
+## Beta 6.9.5 动效增强
+- 硬件交互场景的部件悬停浮起采用阻尼弹簧积分，动画仅由 3D requestAnimationFrame 推进，不进入 Python 传感器采集线程。
+- 硬件交互的模板、画质、部件快捷栏与玻璃参数卡片加入弹性反馈和入场转场；遵循减少动态效果系统设置。
+- 「02 液态玻璃」对应 `liquid` 皮肤不应用本次新增动效规则，原皮肤 CSS 保持不变。

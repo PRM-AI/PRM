@@ -156,9 +156,15 @@ def manifest_from_release(rel):
     """GitHub 接口 /releases/latest 的返回 → 清单。只认带 sha256 摘要（digest）的 exe 附件。"""
     if not isinstance(rel, dict):
         raise ValueError("GitHub 接口返回格式不对")
-    exe = next((a for a in rel.get("assets") or [] if str(a.get("name", "")).lower().endswith(".exe")), None)
-    if not exe:
-        raise ValueError("最新版本里没有 exe 附件")
+    version = re.sub(r"^[^\d]*", "", str(rel.get("tag_name") or ""))
+    assets = [a for a in rel.get("assets") or [] if isinstance(a, dict)]
+    expected = ("PC_Resource_Monitor_Beta" + version + ".exe").lower()
+    exe = next((a for a in assets if str(a.get("name", "")).lower() == expected), None)
+    if exe is None:
+        candidates = [a for a in assets if str(a.get("name", "")).lower().endswith(".exe")]
+        if len(candidates) != 1:
+            raise ValueError("最新版本缺少唯一的主程序 exe 附件")
+        exe = candidates[0]
     dg = str(exe.get("digest") or "")
     return _valid_manifest(dict(version=re.sub(r"^[^\d]*", "", str(rel.get("tag_name") or "")), url=exe.get("browser_download_url"),
                                 sha256=dg.split(":", 1)[1] if dg.startswith("sha256:") else "", size=exe.get("size"),

@@ -89,7 +89,9 @@ class VersionTests(unittest.TestCase):
                                                       "browser_download_url": "https://github.com/PRM-AI/PRM/releases/download/v6.8.4/x.exe"}]}
         m = updater.manifest_from_release(rel)
         self.assertEqual((m["version"], m["sha256"], m["date"]), ("6.8.4", SHA, "2026-12-20"))
-        rel["assets"][1].pop("digest")
+        rel["assets"].insert(0, {"name": "other.exe"})
+        self.assertEqual(updater.manifest_from_release(rel)["sha256"], SHA)
+        rel["assets"][2].pop("digest")
         with self.assertRaises(ValueError):
             updater.manifest_from_release(rel)
 

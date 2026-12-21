@@ -1,4 +1,4 @@
-// 电脑资源监视器 Beta6.9.2 网页版 · 界面逻辑
+// 电脑资源监视器 Beta6.9.3 网页版 · 界面逻辑
 // 数据：每秒 GET /api/data（Python 后台采集，逻辑同 5.75）；设置：GET/POST /api/settings。
 (() => {
   "use strict";
@@ -577,12 +577,14 @@
   // theme = 切换到该皮肤时同时换上的背景主题；tags = 窗格右上角的装饰标签；state = 状态指示文字（正常 / 告警）
   const SKINS = {
     // Beta 6.8.8：四款开源 UI 风格皮肤（Glimmer UI / Liquid Glass UI / Plasma UI / SoftUI，均为 MIT 授权，按其视觉语言用纯 CSS 重写，未引入其库与 WebGL）
+    // 6.9.3 源码包修订：硬件交互为第二款中文皮肤；英文风格置顶，液态玻璃仍为默认中文皮肤
     glimmer:     { layout: "classic", theme: "classic", tags: null, state: ["极光流动 · 正常", "极光流动 · 告警"] },
     liquidg:     { layout: "classic", theme: "classic", tags: null, state: ["Glass · Online", "Glass · High Load"] },
     plasma:      { layout: "free",    theme: "classic", tags: null, state: ["PLASMA · STABLE", "PLASMA · SURGE"] },
     softui:      { layout: "classic", theme: "classic", tags: null, state: ["运行正常", "负载偏高"] },
-    cyberpunk:   { layout: "classic", theme: "classic",  tags: ["NODE-01 // CPU", "NODE-02 // CORES", "NODE-03 // GPU", "NODE-04 // RAM", "NODE-05 // STORAGE"], state: ["SYS://ONLINE", "SYS://OVERLOAD"] },
     liquid:      { layout: "free",    theme: null,       tags: null, state: ["运行正常", "负载偏高"] },
+    hardware3d:  { layout: "classic", theme: "deepblue", tags: null, state: ["HARDWARE ONLINE", "HARDWARE ALERT"] },
+    cyberpunk:   { layout: "classic", theme: "classic",  tags: ["NODE-01 // CPU", "NODE-02 // CORES", "NODE-03 // GPU", "NODE-04 // RAM", "NODE-05 // STORAGE"], state: ["SYS://ONLINE", "SYS://OVERLOAD"] },
     future:      { layout: "hud",     theme: "deepblue", tags: ["CPU · 01", "CORE MATRIX", "GPU · 02", "MEMORY · 03", "STORAGE · 04"], state: ["SYSTEM ONLINE", "WARNING"] },
     tactical:    { layout: "classic", theme: "classic",  tags: ["SECTOR A1", "SECTOR A2", "SECTOR B1", "SECTOR C1", "SECTOR D1"], state: ["STATUS: GREEN", "STATUS: RED"] },
     blackgold:   { layout: "classic", theme: "classic",  tags: ["№ 01", "№ 02", "№ 03", "№ 04", "№ 05"], state: ["运行稳定", "负载告警"] },
@@ -593,12 +595,12 @@
     minimal:     { layout: "classic", theme: "classic",  tags: null, state: ["运行正常", "负载偏高"] },
     esports:     { layout: "classic", theme: "esports",  tags: ["01 CPU", "02 CORES", "03 GPU", "04 RAM", "05 SSD"], state: ["READY", "OVERHEAT"] },
     jelly:       { layout: "classic", theme: "jelly", tags: ["JELLY · CPU", "JELLY · CORE", "JELLY · GPU", "JELLY · RAM", "JELLY · SSD"], state: ["软糖模式 · 正常", "软糖模式 · 告警"] },
-    hardware3d: { layout: "classic", theme: "deepblue", tags: null, state: ["HARDWARE ONLINE", "HARDWARE ALERT"] },
   };
   const SKIN_IDS = Object.keys(SKINS);
-  // ------------------------------------------------------------------ 硬件交互（Beta 6.9.2 重做）
-  // Beta 6.9.2：实时 3D 硬件展示台（hw3d.bundle.js，three.js WebGPU，自动回退 WebGL2；帧率跟随显示器，可设上限）。悬停：部件浮起 + 描边高光；单击：镜头飞近、其他部件淡出，
-  // 右侧弹出玻璃信息卡（硬件 / 性能 / LHM）。四个模版 = 四套灯光与材质场景。按需渲染：静止时降帧或停止，切走皮肤 / 窗口隐藏时完全停止。
+  // ------------------------------------------------------------------ 硬件交互（Beta 6.9.3 重做）
+  // Beta 6.9.3+：实时 3D 硬件展示台（hw3d.bundle.js，three.js WebGPU，自动回退 WebGL2；帧率跟随显示器，可设上限）。
+  // 鼠标在部件/名称按钮停留 ≥0.4s 后高光 3D 浮起；单击：镜头飞近、其他部件淡出，右侧弹出玻璃信息卡（硬件 / 性能 / LHM）。
+  // 四个模版 = 四套灯光与材质场景（简白已优化为高级灰）。按需渲染 + 自适应分辨率：静止时降帧或停止，切走皮肤 / 窗口隐藏时完全停止。
   const scene = $("hardware-scene");
   const HW_LABELS = { board: "主板", cpu: "CPU 处理器", gpu: "GPU 显卡", memory: "内存", disk: "SSD / 磁盘", fan: "风扇", cooling: "水冷散热", psu: "电源", case: "机箱" };
   const HW_EN = { board: "MOTHERBOARD", cpu: "PROCESSOR", gpu: "GRAPHICS", memory: "MEMORY", disk: "STORAGE", fan: "FANS", cooling: "LIQUID COOLING", psu: "POWER SUPPLY", case: "CHASSIS" };
@@ -644,10 +646,10 @@
       R("性能", [["CPU", nv(c.load, (v) => Math.round(v) + "%")], ["内存", nv(m.percent, (v) => Math.round(v) + "%")], ["GPU", nv(g.load, (v) => Math.round(v) + "%")]]),
       R("LHM", [["连接", lhm], ["传感器链路", d.lhm_connected ? "LHM HTTP" : "基础采集（psutil / 性能计数器）"], ["数据时间", (d.updated || "N/A").replace(/^.*最近更新\s*/, "")]])] };
   }
-  const HW_THEMES = [["huanlan", "幻蓝", "#3fa9ff"], ["jianbai", "简白", "#c9d3e6"], ["rouhe", "柔和", "#4fc3ff"], ["tongyong", "通用", "#ff9b54"]];
+  const HW_THEMES = [["huanlan", "幻蓝", "#3fa9ff"], ["jianbai", "简白", "#8aa0c8"], ["rouhe", "柔和", "#4fc3ff"], ["tongyong", "通用", "#ff9b54"]];
   const HW_QUALITY = [["ultra", "超清"], ["balance", "均衡"], ["eco", "节能"]];
   const HW_ORDER = ["cpu", "gpu", "memory", "board", "disk", "cooling", "fan", "psu", "case"];
-  const hs = { eng: null, loading: false, hover: null, open: null, tagK: null };
+  const hs = { eng: null, loading: false, hover: null, open: null, tagK: null, realtime: false };
   const hsTheme = () => (HW_THEMES.some((t) => t[0] === S.hw_tpl) ? S.hw_tpl : "huanlan");
   const hsQuality = () => (HW_QUALITY.some((q) => q[0] === S.hw_quality) ? S.hw_quality : "balance");
   // 3D 引擎（three.js 打包文件，约 0.8 MB）只在第一次切到“硬件交互”时才加载，其他皮肤完全不占资源
@@ -657,7 +659,7 @@
       hs.loading = false; if (!window.HW3D) { $("hs3d").innerHTML = '<div class="hs3d-nogl">3D 引擎加载失败</div>'; return; }
       $("hs3d").innerHTML = "";
       const forceGL = S.hw_backend === "webgl" || hs.glFallback;
-      hs.eng = window.HW3D.create($("hs3d"), { theme: hsTheme(), quality: hsQuality(), maxFps: +S.hw_fps || 0, forceWebGL: forceGL,
+      hs.eng = window.HW3D.create($("hs3d"), { theme: hsTheme(), quality: hsQuality(), maxFps: +S.hw_fps || 0, forceWebGL: forceGL, realtime: hs.realtime,
         onHover: hsSetHover, onPick: (k) => (k ? hsOpen(k) : hsClose(true)), onFrame: hsTagPos, onReady: () => hsHud(),
         onLost: () => { if (forceGL) return; hs.glFallback = true; hsReboot(); } });   // WebGPU 设备丢失：自动改用 WebGL2 重新建场景
       scene.classList.toggle("nogl", !hs.eng.ok);
@@ -717,6 +719,7 @@
   function hsSync() {
     $("hs-tpls").querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tpl === hsTheme() ? "true" : "false"));
     $("hs-q").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.q === hsQuality() ? "true" : "false"));
+    $("hs-realtime").checked = hs.realtime;
     $("hs-fps").value = String(+S.hw_fps || 0); $("hs-gl").value = S.hw_backend === "webgl" ? "webgl" : "auto";
     if (hs.eng) $("hs-explode").textContent = hs.eng.exploded ? "组装" : "拆解";
     scene.dataset.tpl = hsTheme();
@@ -732,14 +735,44 @@
     if (hs.open && D) hsFill();
   }
   if (scene) {
+    const header = scene.querySelector(".hs-bar");
+    if (header) new ResizeObserver(() => {
+      scene.style.setProperty("--hs-bar-height", header.offsetHeight + "px");
+    }).observe(header);
+    const realtimeSwitch = $("hs-realtime"), renderConfirm = $("hs-render-confirm");
+    realtimeSwitch.addEventListener("change", () => {
+      if (!realtimeSwitch.checked) {
+        hs.realtime = false;
+        if (hs.eng) hs.eng.setRealtime(false);
+        return;
+      }
+      realtimeSwitch.checked = false;
+      renderConfirm.returnValue = "";
+      renderConfirm.showModal();
+    });
+    renderConfirm.addEventListener("close", () => {
+      hs.realtime = renderConfirm.returnValue === "confirm";
+      realtimeSwitch.checked = hs.realtime;
+      if (hs.eng) hs.eng.setRealtime(hs.realtime);
+    });
     $("hs-tpls").innerHTML = HW_THEMES.map(([k, n, c]) => `<button type="button" role="tab" data-tpl="${k}"><i style="background:${c}"></i>${n}</button>`).join("");
     $("hs-q").innerHTML = HW_QUALITY.map(([k, n]) => `<button type="button" data-q="${k}">${n}</button>`).join("");
     $("hs-dock").innerHTML = HW_ORDER.map((k, i) => `<button type="button" data-hw="${k}" title="${HW_LABELS[k]}（${i + 1}）"><kbd>${i + 1}</kbd><span>${HW_LABELS[k].replace(" 处理器", "").replace(" 显卡", "").replace(" / 磁盘", "")}</span></button>`).join("");
     $("hs-tpls").addEventListener("click", (e) => { const b = e.target.closest("button[data-tpl]"); if (!b) return; S.hw_tpl = b.dataset.tpl; save({ hw_tpl: S.hw_tpl }); if (hs.eng) hs.eng.setTheme(S.hw_tpl); hsSync(); });
     $("hs-q").addEventListener("click", (e) => { const b = e.target.closest("button[data-q]"); if (!b) return; S.hw_quality = b.dataset.q; save({ hw_quality: S.hw_quality }); hsSync(); if (hs.eng) hs.eng.setQuality(S.hw_quality); });
     $("hs-dock").addEventListener("click", (e) => { const b = e.target.closest("button[data-hw]"); if (b && hs.eng) hs.eng.select(b.dataset.hw); });
-    $("hs-dock").addEventListener("pointerover", (e) => { const b = e.target.closest("button[data-hw]"); if (b && hs.eng) hs.eng.highlight(b.dataset.hw); });
-    $("hs-dock").addEventListener("pointerleave", () => { if (hs.eng) hs.eng.highlight(null); });
+    // 6.9.3+：名称按钮停留 ≥0.4s 才触发 3D 高光浮起，与场景内悬停逻辑一致
+    let _hsDockTimer = 0, _hsDockKey = null;
+    $("hs-dock").addEventListener("pointerover", (e) => {
+      const b = e.target.closest("button[data-hw]"); const k = b && b.dataset.hw;
+      if (k === _hsDockKey) return;
+      clearTimeout(_hsDockTimer); _hsDockKey = k;
+      if (!k) { if (hs.eng) hs.eng.highlight(null); return; }
+      _hsDockTimer = setTimeout(() => { if (_hsDockKey === k && hs.eng) hs.eng.highlight(k); }, 400);
+    });
+    $("hs-dock").addEventListener("pointerleave", () => {
+      clearTimeout(_hsDockTimer); _hsDockKey = null; if (hs.eng) hs.eng.highlight(null);
+    });
     $("hs-fps").addEventListener("change", (e) => { S.hw_fps = +e.target.value || 0; save({ hw_fps: S.hw_fps }); if (hs.eng) hs.eng.setMaxFps(S.hw_fps); });
     $("hs-gl").addEventListener("change", (e) => { S.hw_backend = e.target.value; save({ hw_backend: S.hw_backend }); hs.glFallback = false; if (hs.eng) hsReboot(); });
     $("hs-explode").addEventListener("click", () => { if (!hs.eng) return; const ex = hs.eng.toggleExplode(); $("hs-explode").textContent = ex ? "组装" : "拆解"; });
@@ -1788,6 +1821,8 @@
     // 6.8.8：硬件交互皮肤下监控卡片全部隐藏，跳过卡片仪表 / 核心 / 磁盘 / 趋势图的重绘，只保留状态栏、工具状态和后台占用统计
     if (S.ui_skin === "hardware3d" && !MINI) {
       const g0 = d.gpu || {};
+      const sub = $("subtitle");
+      if (sub) sub.textContent = d.subtitle || d.computer_model || "";
       pushHist("cpu", d.cpu.load); pushHist("mem", (d.mem || {}).percent || 0); pushHist("gpu", g0.connected && g0.load != null ? g0.load : 0);
       if (d.update) syncUpd(d.update);
       hudTick(); sbUpdate(); syncTools(d.tools);

@@ -1,9 +1,9 @@
-"""PC Resource Monitor 全局常量与路径（Beta 6.9.2）。"""
+"""PC Resource Monitor 全局常量与路径（Beta 6.9.5）。"""
 import os
 import sys
 
 # ---- 版本
-APP_VERSION = "6.9.2"
+APP_VERSION = "6.9.5"
 APP_TITLE = f"PC Resource Monitor Beta {APP_VERSION}"
 APP_TITLE_CN = f"电脑资源监视器 Beta{APP_VERSION}"
 
