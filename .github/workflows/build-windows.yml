@@ -1,28 +1,58 @@
-name: Build PRM Beta 6.9.2 (Windows)
+name: Build PRM (Windows)
+
+# 推送版本标签（如 v6.9.6）时自动构建，也可以在 Actions 页面手动运行。
+# 只生成可下载的构建产物，不会创建或修改 Release。
 on:
   workflow_dispatch:
   push:
-    tags: ['v6.9.2']
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: '1'   # 打包脚本会输出中文，避免 Windows 默认编码报错
+
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          python-version: '3.13'
+          python-version: '3.15'   # 与正式发布的 exe 一致
           architecture: 'x64'
+      - name: Read version from config.py
+        id: ver
+        shell: bash
+        run: |
+          v=$(python -c "from config import APP_VERSION; print(APP_VERSION)" | tr -d '\r')
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      # PyInstaller 版本必须与 launcher/prm_launcher.exe 对应，参数与 build_windows_fixed.bat 保持一致
       - name: Install dependencies
-        working-directory: 源码
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt pyinstaller
-      - name: Build EXE
-        working-directory: 源码
+          python -m pip install -r requirements.txt pyinstaller==6.22.3
+      - name: Build base EXE
         shell: cmd
-        run: |
-          py -m PyInstaller --clean --noconfirm --onefile --windowed --name PC_Resource_Monitor_Beta6.9.2 --icon app.ico --collect-all webview --collect-all pythonnet --collect-all clr_loader --add-data "web;web" --add-data "LibreHardwareMonitor.zip;." --add-data "CPU-Z.zip;." --add-data "GPU-Z.exe;." --add-data "MPL-2.0.txt;." --add-data "THIRD-PARTY-NOTICES.txt;." --add-data "app.ico;." --add-data "LpcACPIEC.bin;." --add-data "ec_profiles;ec_profiles" main.py
-      - uses: actions/upload-artifact@v4
+        run: >-
+          python -m PyInstaller --clean --noconfirm --onefile --windowed
+          --name PRM_base --icon app.ico
+          --collect-all webview --collect-all pythonnet --collect-all clr_loader
+          --add-data "web;web" --add-data "LibreHardwareMonitor.zip;."
+          --add-data "CPU-Z.zip;." --add-data "GPU-Z.exe;."
+          --add-data "MPL-2.0.txt;." --add-data "THIRD-PARTY-NOTICES.txt;."
+          --add-data "app.ico;." --add-data "LpcACPIEC.bin;."
+          --add-data "ec_profiles;ec_profiles" main.py
+      - name: Add animated launcher
+        shell: cmd
+        run: >-
+          python tools/repack_festival.py --exe dist/PRM_base.exe --app .
+          --launcher launcher/prm_launcher.exe
+          --out "dist/PC_Resource_Monitor_Beta${{ steps.ver.outputs.version }}.exe"
+      - uses: actions/upload-artifact@v7
         with:
-          name: PRM_Beta6.9.2_Windows_x64
-          path: 源码/dist/PC_Resource_Monitor_Beta6.9.2.exe
+          name: PRM_Beta${{ steps.ver.outputs.version }}_Windows_x64
+          path: dist/PC_Resource_Monitor_Beta${{ steps.ver.outputs.version }}.exe
+          if-no-files-found: error
