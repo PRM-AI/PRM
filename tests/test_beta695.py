@@ -5,7 +5,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 class Beta695MotionTests(unittest.TestCase):
     def test_version_is_695(self):
-        self.assertIn('APP_VERSION = "6.9.5"', (ROOT / "config.py").read_text(encoding="utf-8"))
+        self.assertIn('APP_VERSION = "6.9.5.1"', (ROOT / "config.py").read_text(encoding="utf-8"))
 
     def test_magic_motion_excludes_liquid_skin(self):
         css = (ROOT / "web/style.css").read_text(encoding="utf-8")

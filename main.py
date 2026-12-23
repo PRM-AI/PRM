@@ -9,6 +9,8 @@
 """
 import json, logging, os, sys, threading, time
 
+from process import splash               # 6.9.5F 节日特别版：向启动动画汇报加载进度
+
 try:
     from config import APP_TITLE
 except Exception:
@@ -264,7 +266,8 @@ def run_webview(app, url):
             kw.update(x=int(geo["x"]), y=int(geo["y"]))
     except (TypeError, ValueError):
         pass
-    window = webview.create_window(APP_TITLE, url=url, min_size=(900, 560), background_color="#05040a",
+    splash.stage("window")
+    window = webview.create_window(APP_TITLE + " 节日特别版", url=url, min_size=(900, 560), background_color="#05040a",
                                    maximized=bool(geo.get("max")), **kw)
     state = {"max": bool(geo.get("max")), "full": False}
     # 6.7.5：最小化时把主窗口自己切换成小状态栏（无边框、置顶、圆角裁剪、只有状态栏大小），还原时恢复原样。
@@ -686,6 +689,7 @@ def run_browser(app, url, srv, watchdog=True):
 
 
 def _notice(text):
+    splash.close()                         # 启动动画是置顶窗口，先收起再弹提示
     if os.name == "nt":
         try:
             import ctypes
@@ -712,6 +716,8 @@ def main():
             ctypes.windll.shcore.SetProcessDpiAwareness(1)
         except (AttributeError, OSError):
             pass
+    splash.stage("service")
+    splash.ready_after(40)                  # 兜底：无论如何 40 秒后收起动画
     from collector import Collector
     from server import App, make_server
     port = 0
@@ -758,4 +764,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    finally:
+        splash.close()                     # 启动中途出错时别让动画留在屏幕上；正常退出时动画早已结束

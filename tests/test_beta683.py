@@ -326,7 +326,7 @@ class IntegrationTests(unittest.TestCase):
     def test_version_strings(self):
         import config
         self.assertGreaterEqual(updater.parse_version(config.APP_VERSION), (6, 8, 3, 0))
-        self.assertIn("Beta " + config.APP_VERSION, HTML)
+        self.assertIn("Beta " + config.APP_LABEL, HTML)
         self.assertIn("releases/latest/download/latest.json", config.UPDATE_MANIFEST_URLS[0])
 
     def test_main_entry_and_api(self):

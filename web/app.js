@@ -2134,9 +2134,9 @@
     pill.hidden = !showPill; pill.classList.toggle("ready", ready);
     if (showPill) $("b-upd-t").textContent = st === "applying" ? "正在升级…" : ready ? `重启升级到 ${ver}` : dl ? `新版本 ${ver} · ${pct}%` : `新版本 ${ver}`;
     $("st-upd-dot").hidden = !showPill;
-    document.querySelectorAll("header .ver").forEach((e) => (e.textContent = "Beta" + u.current));
+    document.querySelectorAll("header .ver").forEach((e) => (e.textContent = "Beta" + (u.label || u.current)));
     // 设置 → 在线升级
-    $("st-upd-cur").textContent = "Beta " + u.current;
+    $("st-upd-cur").textContent = "Beta " + (u.label || u.current);
     $("st-upd-new").textContent = ver ? `Beta ${ver}${u.date ? "（" + u.date + "）" : ""}` : st === "checking" ? "检查中…" : "--";
     $("st-upd-v").textContent = st === "checking" ? "正在检查…" : dl ? `下载中 ${pct}%` : ready ? `${ver} 已下载` : st === "available" ? `发现新版本 ${ver}`
       : st === "applying" ? "正在升级…" : st === "latest" ? "已是最新" : st === "error" ? "检查失败" : { auto: "自动下载", notify: "只提醒", off: "已关闭" }[u.mode] || "--";
@@ -2562,6 +2562,18 @@
   document.documentElement.addEventListener("mouseleave", () => { tipEl = null; tip.classList.add("hidden"); });
 
   // ------------------------------------------------------------------ 启动
+  // 6.9.5F 节日特别版：第一批数据画到屏幕上后通知启动动画收尾；“硬件交互”皮肤多等 3D 场景建好（最多 4 秒）
+  let splashT0 = 0;
+  function splashReady(d) {
+    if (splashT0 < 0) return;
+    if (!splashT0) splashT0 = performance.now();
+    const waited = performance.now() - splashT0;
+    if (!(d && d.updated) && waited < 3000) return;
+    splashT0 = -1;
+    const go = () => requestAnimationFrame(() => requestAnimationFrame(() => fetch("/api/splash_ready", { method: "POST" }).catch(() => {})));
+    const wait3d = () => (S.ui_skin === "hardware3d" && !hs.eng && performance.now() - t0 < 4000 ? setTimeout(wait3d, 120) : go());
+    const t0 = performance.now(); wait3d();
+  }
   async function start() {
     try { S = await fetch("/api/settings", { cache: "no-store" }).then((r) => r.json()); } catch { S = {}; }
     if (S.split && typeof S.split === "object") split = { ...DEF_SPLIT, ...S.split };
@@ -2578,7 +2590,7 @@
         const response = await fetch("/api/data", { cache: "no-store", signal: pollAbort.signal });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const d = await response.json();
-        if (!document.hidden) window.rm.update(d);
+        if (!document.hidden) { window.rm.update(d); splashReady(d); }
       } catch (e) {
         if (e.name !== "AbortError") console.debug("数据轮询暂时失败", e);
       } finally {

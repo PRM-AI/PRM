@@ -33,7 +33,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name='PC_Resource_Monitor_Beta6.9.5',
+    name='PRM_base',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

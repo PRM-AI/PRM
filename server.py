@@ -345,6 +345,10 @@ def make_server(app, port=0):
                 return self._file(os.path.join(MEDIA_DIR, os.path.basename(p)))
             if p in ("/", ""):
                 p = "/index.html"
+            if p == "/index.html":
+                from process import splash
+                splash.stage("page")
+                splash.ready_after(12)             # 网页脚本异常时的兜底
             full = os.path.realpath(os.path.join(app.web_dir, p.lstrip("/")))
             if os.path.commonpath((os.path.realpath(app.web_dir), full)) != os.path.realpath(app.web_dir):
                 return self._send(403, b"forbidden", "text/plain")
@@ -440,6 +444,9 @@ def make_server(app, port=0):
                     import webbrowser
                     webbrowser.open(url)
                     return self._json({"ok": True})
+                if u.path == "/api/splash_ready":       # 6.9.5F 节日特别版：网页已显示出数据，启动动画可以收尾
+                    from process import splash
+                    return self._json({"ok": splash.ready()})
                 if u.path == "/api/window":
                     res = app.window_ctl(q.get("act", ""), q) if app.window_ctl else None
                     return self._json(dict(ok=True, **(res or {})))

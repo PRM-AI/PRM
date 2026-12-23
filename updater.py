@@ -19,9 +19,9 @@
 import hashlib, json, logging, os, re, shutil, subprocess, sys, tempfile, threading, time
 
 try:
-    from config import APP_VERSION, UPDATE_MANIFEST_URLS, UPDATE_API_URL, UPDATE_RELEASES_PAGE
+    from config import APP_LABEL, APP_VERSION, UPDATE_MANIFEST_URLS, UPDATE_API_URL, UPDATE_RELEASES_PAGE
 except Exception:                                  # 测试或旧 config
-    APP_VERSION = "0"
+    APP_LABEL = APP_VERSION = "0"
     UPDATE_MANIFEST_URLS = ["https://github.com/PRM-AI/PRM/releases/latest/download/latest.json"]
     UPDATE_API_URL = "https://api.github.com/repos/PRM-AI/PRM/releases/latest"
     UPDATE_RELEASES_PAGE = "https://github.com/PRM-AI/PRM/releases"
@@ -275,7 +275,8 @@ class Updater:
     # ---- 状态（随 /api/data 每秒发给网页）
     def status(self):
         i = self.info or {}
-        return dict(state=self.state, mode=self.mode(), current=self.version, latest=i.get("version"), date=i.get("date"),
+        return dict(state=self.state, mode=self.mode(), current=self.version,
+                    label=APP_LABEL if self.version == APP_VERSION else self.version, latest=i.get("version"), date=i.get("date"),
                     notes=i.get("notes") if self.state in ("available", "downloading", "ready", "applying") else None,
                     page=i.get("page") or UPDATE_RELEASES_PAGE, size=i.get("size") or self.total or None,
                     done=self.done, total=self.total, error=self.error, last_check=self.last_check,

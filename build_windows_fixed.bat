@@ -1,10 +1,10 @@
 @echo off
 chcp 65001 >nul
 setlocal EnableExtensions
-title PRM 6.9.5 - Windows Build
+title PRM 6.9.5F - Windows Build
 
 rem ============================================================
-rem PC Resource Monitor Beta 6.9.5 - Windows build script
+rem PC Resource Monitor Beta 6.9.5F - Windows build script
 rem Run this BAT from the extracted project folder.
 rem ============================================================
 
@@ -13,7 +13,7 @@ if errorlevel 1 goto :fail
 
 echo.
 echo ============================================================
-echo   PRM 6.9.5 - Windows EXE Build
+echo   PRM 6.9.5F - Windows EXE Build
 echo ============================================================
 echo Project folder: %CD%
 echo.
@@ -78,14 +78,14 @@ echo [4/5] Installing Python dependencies...
 py -m pip install --upgrade pip
 if errorlevel 1 goto :fail
 
-py -m pip install -r requirements.txt pyinstaller
+py -m pip install -r requirements.txt pyinstaller==6.22.3
 if errorlevel 1 goto :fail
 
 echo.
 echo [5/5] Building EXE with PyInstaller...
 py -m PyInstaller --clean --noconfirm ^
   --onefile --windowed ^
-  --name PC_Resource_Monitor_Beta6.9.5 ^
+  --name PRM_base ^
   --icon app.ico ^
   --collect-all webview ^
   --collect-all pythonnet ^
@@ -106,12 +106,18 @@ if errorlevel 1 goto :fail
 echo.
 echo ============================================================
 echo BUILD SUCCESS
-echo EXE: %CD%\dist\PC_Resource_Monitor_Beta6.9.5.exe
+echo BASE EXE: %CD%\dist\PRM_base.exe
 echo ============================================================
-if not exist "dist\PC_Resource_Monitor_Beta6.9.5.exe" (
+if not exist "dist\PRM_base.exe" (
     echo ERROR: PyInstaller returned success but EXE was not found.
     goto :fail
 )
+
+echo.
+echo Adding the animated launcher...
+py tools\repack_festival.py --exe "dist\PRM_base.exe" --app . --launcher "launcher\prm_launcher.exe" --out "dist\PC_Resource_Monitor_Beta6.9.5.1.exe"
+if errorlevel 1 goto :fail
+echo FINAL EXE: %CD%\dist\PC_Resource_Monitor_Beta6.9.5.1.exe
 pause
 exit /b 0
 

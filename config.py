@@ -1,11 +1,12 @@
-"""PC Resource Monitor 全局常量与路径（Beta 6.9.5）。"""
+"""PC Resource Monitor 全局常量与路径（Beta 6.9.5F）。"""
 import os
 import sys
 
 # ---- 版本
-APP_VERSION = "6.9.5"
-APP_TITLE = f"PC Resource Monitor Beta {APP_VERSION}"
-APP_TITLE_CN = f"电脑资源监视器 Beta{APP_VERSION}"
+APP_VERSION = "6.9.5.1"          # 在线升级按数字比较，必须是纯数字且大于上一版
+APP_LABEL = "6.9.5F"              # 界面上显示的版本名
+APP_TITLE = f"PC Resource Monitor Beta {APP_LABEL}"
+APP_TITLE_CN = f"电脑资源监视器 Beta{APP_LABEL}"
 
 # ---- 经典配色（少量原生控件 / 回退仍可能用到）
 BG = "#0b0919"

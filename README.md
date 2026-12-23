@@ -1,9 +1,18 @@
-# 电脑资源监视器 PC Resource Monitor Beta 6.9.5
+# 电脑资源监视器 PC Resource Monitor Beta 6.9.5F
 
 WebView2 + Python 网页版资源监视器，内置 17 款 UI 皮肤（6.8.8 新增 Glimmer / LiquidG / Plasma / SoftUI，硬件交互皮肤是实时 3D 场景，6.9.3 起用 WebGPU 渲染、自动回退 WebGL2，带四款场景模版；中文皮肤顺序为液态玻璃第 1、硬件交互第 2）。版本变更见 `更新记录.md`。
 
+## 节日特别版 6.9.5F
+`PC_Resource_Monitor_Beta6.9.5.1.exe` 与 6.9.5 功能相同，增加启动动画：双击后立即出现，exe 解压、程序加载期间一直播放，主界面显示出数据后自动收尾。
+- 画面按电脑日期自动选择：平日 1 套，元旦、春节（除夕到初七）、元宵、情人节、劳动节、端午、七夕、中秋、国庆、万圣节、圣诞（12/20 到 12/26）共 11 个节日。农历日期内置到 2050 年。
+- 点一下动画可以跳过。快捷方式目标后加 `--no-splash` 可关闭动画，加 `--splash=spring` 可固定某一套。
+- 双击 `预览节日动画.bat` 可逐套预览，不启动主程序。
+- 动画由显卡显示，提前排好约 0.4 秒的画面；显卡不可用时自动改用普通窗口。快捷方式目标后加 `--splash-gdi` 可强制用普通窗口。
+- 每次播放的流畅度记录在 `%APPDATA%\ResourceMonitor\splash_perf.log`。显卡方式（mode=gpu）看 screen_late，它是屏幕上真正晚到的次数，由系统统计；普通窗口方式（mode=layered）看 late。0 表示没有掉帧，na 表示系统没有提供统计。
+- 6.9.5F 是界面上的名称，在线升级使用的数字版本号是 6.9.5.1。以后的版本如果不带启动动画，升级后动画会消失。
+
 ## 直接运行
-双击 `PC_Resource_Monitor_Beta6.9.5.exe`（需要 Microsoft Edge WebView2 Runtime，Windows 10/11 一般已自带）。
+双击 `PC_Resource_Monitor_Beta6.9.5.1.exe`（需要 Microsoft Edge WebView2 Runtime，Windows 10/11 一般已自带）。
 WebView2 窗口打不开时，双击 `浏览器模式运行.bat`，改用 Edge 应用窗口显示。
 
 ## 运行源码
@@ -14,8 +23,9 @@ py main.py
 ```
 
 ## 构建 EXE
-- Windows：双击 `build_windows_fixed.bat`（标准 PyInstaller 构建），输出 `dist\PC_Resource_Monitor_Beta6.9.5.exe`。
+- Windows：双击 `build_windows_fixed.bat`（标准 PyInstaller 构建），输出 `dist\PC_Resource_Monitor_Beta6.9.5.1.exe`。
 - GitHub Actions：仓库根目录的 `.github/workflows/build-windows.yml`，在 Windows x64 runner 上用同样的 PyInstaller 参数构建。
+- 启动动画：`build_windows_fixed.bat` 先生成 `dist\PRM_base.exe`，再自动生成 `dist\PC_Resource_Monitor_Beta6.9.5.1.exe`（由 `tools/repack_festival.py` 换上 `launcher/prm_launcher.exe`）。启动器对应 PyInstaller 6.22.3，构建脚本已固定这个版本。重新编译启动器见 `launcher/build_launcher.sh`。
 - 其他系统（Linux / macOS）：`python3.13 tools/repack_exe.py --exe 旧版网页版.exe --app 源码目录 --out 新.exe`，以旧版网页版 exe 的启动器和运行库为底重新封装（6.8.6～6.9.3 用 Beta 6.8.2 的启动器和运行库为底）。只替换程序模块和数据文件，新增第三方库时必须改回 Windows 标准构建。
 
 ## 笔记本 / 迷你主机的风扇转速（6.8.0）
@@ -37,7 +47,7 @@ LHM 读不到风扇时，打开 设置 → 风扇探测（EC），或液态玻�
 3. 在 GitHub Releases 新建 `vx.y.z`，上传 exe 和 `latest.json` 两个附件，**不要勾选 Pre-release**。用户的程序读取 `releases/latest/download/latest.json`。
 
 ## 测试
-双击 `运行测试.bat`，或 `py -m unittest discover -s tests -v`（本次交付环境实测 49 项通过）。
+双击 `运行测试.bat`，或 `py -m unittest discover -s tests -v`（节日特别版交付环境实测 61 项通过）。
 
 ## 目录
 | 路径 | 内容 |

@@ -1,0 +1,157 @@
+diff -ruN a/bootloader/src/main.c b/bootloader/src/main.c
+--- a/bootloader/src/main.c	2026-12-23 04:54:47.858714154 +0000
++++ b/bootloader/src/main.c	2026-12-23 04:54:47.862081632 +0000
+@@ -27,6 +27,7 @@
+ #endif
+ 
+ #include "pyi_main.h"
++#include "prm_splash.h"
+ 
+ 
+ #if defined(_WIN32)
+@@ -49,6 +50,11 @@
+     int nCmdShow              /* show state of window */
+     )
+ {
++    /* PRM: start the animated splash before anything else happens */
++    if (prm_splash_boot()) {
++        return 0;
++    }
++
+     /* Store arguments in global context structure. */
+     global_pyi_ctx->argc = __argc;
+     global_pyi_ctx->argv_w = __wargv;
+diff -ruN a/bootloader/src/pyi_global_win32.c b/bootloader/src/pyi_global_win32.c
+--- a/bootloader/src/pyi_global_win32.c	2026-12-23 04:54:47.859001740 +0000
++++ b/bootloader/src/pyi_global_win32.c	2026-12-23 04:54:47.863829757 +0000
+@@ -19,6 +19,7 @@
+ /* Having a header included outside of the ifdef block prevents the compilation
+  * unit from becoming empty, which is disallowed by pedantic ISO C. */
+ #include "pyi_global.h"
++#include "prm_splash.h"
+ 
+ #ifdef _WIN32
+ 
+@@ -263,6 +264,7 @@
+          * was computed on UTF-8 buffer is also valid for the wide-char
+          * buffer. Which should be the case, as prefix should contain
+          * only ASCII characters. */
++        prm_splash_close();
+         MessageBoxW(NULL, message_buffer + prefix_length, caption, MB_OK | icon_type);
+     } else {
+         /* Conversion failed; try displaying the original UTF-8 string
+@@ -275,6 +277,7 @@
+ #endif
+ 
+         /* Show dialog */
++        prm_splash_close();
+         MessageBoxA(NULL, message_buffer_utf8 + prefix_length, fallback_caption, MB_OK | icon_type);
+     }
+ }
+@@ -387,6 +390,7 @@
+     OutputDebugStringW(message_buffer);
+ #endif
+ 
++    prm_splash_close();
+     MessageBoxW(NULL, message_buffer + prefix_length, L"Warning", MB_OK | MB_ICONWARNING);
+ }
+ 
+@@ -406,6 +410,7 @@
+     OutputDebugStringW(message_buffer);
+ #endif
+ 
++    prm_splash_close();
+     MessageBoxW(NULL, message_buffer + prefix_length, L"Error", MB_OK | MB_ICONERROR);
+ }
+ 
+@@ -425,6 +430,7 @@
+     OutputDebugStringW(message_buffer);
+ #endif
+ 
++    prm_splash_close();
+     MessageBoxW(NULL, message_buffer + prefix_length, L"Error", MB_OK | MB_ICONERROR);
+ }
+ 
+@@ -444,6 +450,7 @@
+     OutputDebugStringW(message_buffer);
+ #endif
+ 
++    prm_splash_close();
+     MessageBoxW(NULL, message_buffer + prefix_length, L"Error", MB_OK | MB_ICONERROR);
+ }
+ 
+diff -ruN a/bootloader/src/pyi_launch.c b/bootloader/src/pyi_launch.c
+--- a/bootloader/src/pyi_launch.c	2026-12-23 04:54:47.859023193 +0000
++++ b/bootloader/src/pyi_launch.c	2026-12-23 04:54:47.863972861 +0000
+@@ -25,6 +25,7 @@
+ 
+ /* PyInstaller headers. */
+ #include "pyi_launch.h"
++#include "prm_splash.h"
+ #include "pyi_global.h"
+ #include "pyi_path.h"
+ #include "pyi_archive.h"
+@@ -63,6 +64,14 @@
+ 
+     const char *entry_filename;
+ 
++    /* PRM: archive size, used to report extraction progress */
++    double prm_total = 1.0;
++    for (toc_entry = archive->toc; toc_entry < archive->toc_end; toc_entry = pyi_archive_next_toc_entry(archive, toc_entry)) {
++        if ((double)toc_entry->offset + (double)toc_entry->length > prm_total) {
++            prm_total = (double)toc_entry->offset + (double)toc_entry->length;
++        }
++    }
++
+     /* Clear the archive pool array. */
+     memset(multipkg_archive_pool, 0, sizeof(multipkg_archive_pool));
+ 
+@@ -98,6 +107,9 @@
+             break;
+         }
+ 
++        /* PRM: report real extraction progress (by archive bytes) */
++        prm_splash_progress(1, 0.05f + 0.40f * (float)((double)toc_entry->offset / prm_total));
++
+         /* Update splash screen (display name of the currently-processed entry) */
+         if (pyi_ctx->splash != NULL) {
+             pyi_splash_update_text(pyi_ctx->splash, entry_filename);
+diff -ruN a/bootloader/src/pyi_main.c b/bootloader/src/pyi_main.c
+--- a/bootloader/src/pyi_main.c	2026-12-23 04:54:47.859059122 +0000
++++ b/bootloader/src/pyi_main.c	2026-12-23 04:54:47.864236025 +0000
+@@ -58,6 +58,7 @@
+ #include "pyi_utils.h"
+ #include "pyi_launch.h"
+ #include "pyi_splash.h"
++#include "prm_splash.h"
+ #include "pyi_apple_events.h"
+ #include "pyi_security.h"
+ 
+@@ -1262,7 +1263,9 @@
+ 
+     /* Start the child process that will execute user's program. */
+     PYI_DEBUG("LOADER: starting the child process...\n");
++    prm_splash_progress(2, 0.48f);
+     ret = pyi_utils_create_child(pyi_ctx);
++    prm_splash_close();
+ 
+     PYI_DEBUG("LOADER: child process exited (return code: %d)\n", ret);
+ 
+diff -ruN a/bootloader/src/pyi_utils_win32.c b/bootloader/src/pyi_utils_win32.c
+--- a/bootloader/src/pyi_utils_win32.c	2026-12-23 04:54:47.859673403 +0000
++++ b/bootloader/src/pyi_utils_win32.c	2026-12-23 04:54:47.866228067 +0000
+@@ -277,7 +277,13 @@
+      * directory. Thus, we rely on _tempnam, and simply try several times
+      * to avoid stupid race conditions. */
+     for (i = 0; i < 5; i++) {
+-        wchar_t *application_home_dir_w = _wtempnam(tempdir_path, prefix);
++        /* PRM: msvcrt 的 _wtempnam 可能截短前缀，导致子进程校验目录名失败，这里自己拼出同样格式的名字 */
++        wchar_t *application_home_dir_w = (wchar_t *)calloc(PYI_PATH_MAX + 32, sizeof(wchar_t));
++        LARGE_INTEGER prm_qpc;
++        if (application_home_dir_w == NULL) { ret = -1; break; }
++        QueryPerformanceCounter(&prm_qpc);
++        _snwprintf(application_home_dir_w, PYI_PATH_MAX + 31, L"%ls%ls%ls%u", tempdir_path,
++            (wcslen(tempdir_path) && tempdir_path[wcslen(tempdir_path) - 1] != L'\\') ? L"\\" : L"", prefix, (unsigned)(prm_qpc.LowPart % 100000u) + (unsigned)i);
+ 
+         /* Try creating the directory. Use `CreateDirectoryW` with security
+          * descriptor to limit access to current user. The functon returns
